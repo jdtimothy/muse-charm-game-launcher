@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark only">
+<link rel="icon" href="data:,">
+<title>Pong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark only;
+    --corner:144px;
+    --frame:12px;
+    --ink:#EAF6FF;
+    --muted:#7E93A6;
+    --accent:#2FB9FF;
+    --cabinet:#0A0D12;
+    --plate:#070B11;
+    --plate-edge:#1E3D52;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+    touch-action:none;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+  #stage{position:fixed;left:50%;top:50%;width:480px;height:480px;overflow:hidden;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(47,185,255,.07) 0 180px, transparent 181px),
+      linear-gradient(160deg,#11151C 0%, var(--cabinet) 46%, #06080B 100%)}
+
+  /* Play field inside the cabinet frame — electric-blue accent line on its edge */
+  #field{position:absolute;inset:var(--frame);
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 2px, transparent 2px 5px),
+      radial-gradient(circle at 50% 42%, #081120 0%, #04070D 68%, #02040A 100%);
+    border:3px solid var(--accent);
+    border-radius:calc(var(--corner) - var(--frame));
+    box-shadow:0 0 14px rgba(47,185,255,.30), inset 0 0 22px rgba(47,185,255,.10), inset 0 0 60px rgba(0,0,0,.55)}
+
+  /* Cabinet dip around the camera — same cabinet finish, clipped to the teardrop */
+  #notch{position:absolute;inset:0;z-index:5;pointer-events:none;
+    background:linear-gradient(180deg,#10141B 0%, var(--cabinet) 78%);
+    filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+  #notchLine{position:absolute;left:0;top:0;z-index:6;pointer-events:none}
+
+  /* Header chrome beside the notch — outer insets at the 18px limit,
+     content justified to the notch like the confirmed apps */
+  /* Title box is centred on y=43 — the same centre line as the quit pill
+     (pill: top 29 + 28/2 = 43) — so PONG and QUIT read as one level header row */
+  .chrome-left{position:absolute;top:27px;left:18px;right:308px;height:32px;z-index:7;
+    display:flex;align-items:center;justify-content:flex-end;
+    font-family:'Press Start 2P',monospace;font-size:15px;letter-spacing:2px;color:var(--ink);
+    text-shadow:0 0 9px rgba(47,185,255,.55);white-space:nowrap}
+
+  /* Red quit pill — right notch strip, 25% smaller than the Fidget-sized
+     standard: 64 x 28 (was 86 x 38), centre held exactly at (349,43):
+     x 317-381, y 29-57 (left:317, top:29). It clears the camera zone
+     (ends x 304), the dip's accent line above, the CPU score plate
+     below (top 64), and the frame's inner corner curve on the right. */
+  #quitBtn{position:absolute;left:317px;top:29px;width:64px;height:28px;z-index:8;
+    display:flex;align-items:center;justify-content:center;gap:4px;padding:0;
+    background:linear-gradient(180deg,#D92B30 0%, #B01E24 100%);
+    border:2px solid #F0564F;border-radius:999px;
+    color:#fff;font-size:12px;font-weight:800;letter-spacing:.03em;line-height:1;white-space:nowrap;
+    text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.25)}
+  #quitBtn:active{filter:brightness(1.3)}
+  #quitBtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* Score plates — flat dark plates inside the safe area */
+  #scoreboard{position:absolute;top:64px;left:0;right:0;z-index:3;
+    display:flex;justify-content:center;gap:14px;pointer-events:none}
+  .plate{background:var(--plate);border:2px solid var(--plate-edge);border-radius:14px;
+    min-width:106px;padding:6px 14px 8px;text-align:center;
+    box-shadow:inset 0 3px 10px rgba(0,0,0,.65)}
+  .plate .who{font-size:13px;font-weight:800;letter-spacing:2.5px;line-height:1.15}
+  .plate .num{font-family:'Press Start 2P',monospace;font-size:28px;line-height:1.25;color:var(--ink)}
+  .plate.you .who{color:var(--accent)}
+  .plate.cpu .who{color:#FF8A7A}
+
+  /* Court — raised from the bottom: the court ends at stage y 397, leaving a
+     ~78px band of empty frame floor below the player paddle (paddle bottom
+     edge y 387 to the frame's inner bottom edge y 465) so a dragging finger
+     rests in that band, below the paddle, and never covers it. Dragging is
+     handled on the whole stage, so the band is part of the drag zone. */
+  #courtWrap{position:absolute;left:66px;top:130px;width:348px;height:267px;z-index:2}
+  #court{display:block;width:348px;height:267px}
+  #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;text-align:center;pointer-events:none;padding:0 20px}
+  #msg .big{font-family:'Press Start 2P',monospace;font-size:21px;line-height:1.5;color:var(--ink);
+    text-shadow:0 0 12px rgba(47,185,255,.6)}
+  #msg .sub{font-size:14px;font-weight:700;color:var(--muted);letter-spacing:.4px}
+  #msg.hidden{display:none}
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="field" aria-hidden="true"></div>
+  <div id="notch" aria-hidden="true"></div>
+  <svg id="notchLine" width="480" height="120" viewBox="0 0 480 120" aria-hidden="true"><path id="notchPath" fill="none" stroke="#2FB9FF" stroke-width="3" stroke-linecap="round"/></svg>
+
+  <div class="chrome-left" aria-hidden="true">PONG</div>
+  <a id="quitBtn" href="../apps/" aria-label="Quit to Games launcher"><span aria-hidden="true">&#10005;</span><span>QUIT</span></a>
+
+  <div id="scoreboard" aria-live="polite">
+    <div class="plate you"><div class="who">YOU</div><div class="num" id="scoreYou">0</div></div>
+    <div class="plate cpu"><div class="who">CPU</div><div class="num" id="scoreCpu">0</div></div>
+  </div>
+
+  <div id="courtWrap">
+    <canvas id="court" width="696" height="534"></canvas>
+    <div id="msg"><div class="big">TAP TO SERVE</div><div class="sub">Drag left / right to move your paddle &middot; first to 7</div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var stage = document.getElementById('stage');
+  function fit(){ var s = Math.min(innerWidth, innerHeight) / 480;
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+  addEventListener('resize', fit); fit();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  /* ---------- fixed frame notch (spec locked: 150 wide, 46 deep, 12 rim) ---------- */
+  (function(){
+    var frame = 12, notchW = 150, notchD = 46;
+    var y = frame + 2, d = y + notchD, w = notchW,
+        a = 240 - w / 2, b = 240 + w / 2, k = w * 0.22;
+    var curve = 'C' + (a + k) + ' ' + y + ' ' + (a + k * 0.9) + ' ' + d + ' 240 ' + d +
+                ' C' + (b - k * 0.9) + ' ' + d + ' ' + (b - k) + ' ' + y + ' ' + b + ' ' + y;
+    document.getElementById('notch').style.clipPath = "path('M" + a + " 0 L" + a + " " + y + " " + curve + " L" + b + " 0 Z')";
+    document.getElementById('notchPath').setAttribute('d', 'M' + (a - 20) + ' ' + y + ' L' + a + ' ' + y + ' ' + curve + ' L' + (b + 20) + ' ' + y);
+  })();
+
+  /* ---------- Pong ----------
+     Court coordinates: 348 x 267 (stage x 66-414, y 130-397).
+     The court is raised: below its bottom line (stage y 397) down to the
+     frame's inner bottom edge (y 465) is empty negative space — the drag
+     zone covers the whole stage, so a finger resting in that band still
+     moves the paddle 1:1 without covering it.
+     Player paddle at the bottom, CPU paddle at the top. First to 7. */
+  var W = 348, H = 267;
+  var PAD_W = 66, PAD_H = 10, BALL = 11, HALF = BALL / 2;
+  var WIN_SCORE = 7;
+  var canvas = document.getElementById('court');
+  var ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+  var msgEl = document.getElementById('msg');
+  var scoreYouEl = document.getElementById('scoreYou');
+  var scoreCpuEl = document.getElementById('scoreCpu');
+
+  var state = 'ready';           /* ready | playing | point | over */
+  var scoreYou = 0, scoreCpu = 0;
+  var player = { x: W / 2 };     /* paddle centres */
+  var cpu = { x: W / 2 };
+  var targetX = W / 2;           /* where the finger wants the player paddle */
+  var ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, speed: 240 };
+  var serveDir = 1;              /* +1 = toward player (down), -1 = toward CPU (up) */
+  var stateT = 0;                /* time spent in current state */
+  var aiError = 0;
+
+  /* Haptics — one weak 8ms tick on player paddle hits only, throttled */
+  var lastBuzz = 0;
+  function buzz(now){
+    if (now - lastBuzz < 140) return;
+    lastBuzz = now;
+    if (navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
+  }
+
+  function setMsg(big, sub){
+    if (!big){ msgEl.classList.add('hidden'); return; }
+    msgEl.classList.remove('hidden');
+    msgEl.querySelector('.big').textContent = big;
+    msgEl.querySelector('.sub').textContent = sub || '';
+  }
+  function resetBall(dir){
+    ball.x = W / 2; ball.y = H / 2;
+    ball.vx = 0; ball.vy = 0; ball.speed = 240;
+    serveDir = dir;
+    aiError = (Math.random() * 2 - 1) * 24;
+  }
+  function serve(){
+    var ang = (Math.random() * 0.5 + 0.25) * (Math.random() < 0.5 ? -1 : 1); /* shallow sideways lean */
+    ball.vx = ball.speed * Math.sin(ang) * 0.9;
+    ball.vy = serveDir * ball.speed * Math.cos(ang);
+    state = 'playing'; stateT = 0;
+    setMsg(null);
+  }
+  function newGame(){
+    scoreYou = 0; scoreCpu = 0;
+    scoreYouEl.textContent = '0'; scoreCpuEl.textContent = '0';
+    player.x = W / 2; targetX = W / 2; cpu.x = W / 2;
+    resetBall(1);
+    state = 'ready'; stateT = 0;
+    setMsg('TAP TO SERVE', 'Drag left / right to move your paddle');
+  }
+  function point(winner){
+    if (winner === 'you'){ scoreYou++; scoreYouEl.textContent = String(scoreYou); }
+    else { scoreCpu++; scoreCpuEl.textContent = String(scoreCpu); }
+    if (scoreYou >= WIN_SCORE || scoreCpu >= WIN_SCORE){
+      state = 'over'; stateT = 0;
+      resetBall(1);
+      setMsg(scoreYou >= WIN_SCORE ? 'YOU WIN!' : 'CPU WINS', 'Tap to play again');
+      return;
+    }
+    state = 'point'; stateT = 0;
+    resetBall(winner === 'you' ? -1 : 1);   /* loser receives the next serve */
+  }
+
+  /* ---------- Touch: drag moves the paddle, tap serves / restarts ---------- */
+  function stageX(clientX){
+    var r = stage.getBoundingClientRect();
+    return (clientX - r.left) * (480 / r.width);
+  }
+  var dragging = false;
+  stage.addEventListener('pointerdown', function(e){
+    dragging = true;
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    targetX = stageX(e.clientX) - 66;
+    if (state === 'ready') serve();
+    else if (state === 'over') newGame();
+  });
+  stage.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    targetX = stageX(e.clientX) - 66;
+  });
+  function endDrag(){ dragging = false; }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  document.getElementById('quitBtn').addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+
+  /* ---------- Update ---------- */
+  function clampPaddle(x){ return Math.max(PAD_W / 2, Math.min(W - PAD_W / 2, x)); }
+
+  function update(dt, now){
+    stateT += dt;
+    /* Player paddle glides to the finger */
+    var px = clampPaddle(targetX);
+    player.x += (px - player.x) * Math.min(1, dt * 20);
+    player.x = clampPaddle(player.x);
+
+    if (state === 'ready'){
+      ball.x = W / 2; ball.y = H / 2;
+      if (stateT > 2.8) serve();              /* don't wait forever on a tap */
+      return;
+    }
+    if (state === 'point'){
+      if (stateT > 1.0){ state = 'ready'; stateT = 0; setMsg('TAP TO SERVE', ''); }
+      return;
+    }
+    if (state !== 'playing') return;
+
+    /* CPU paddle — tracks the ball when it is coming at it, drifts home otherwise */
+    var cpuSpeed = 258 + Math.min(70, (ball.speed - 240) * 0.35);
+    var goal = (ball.vy < 0) ? ball.x + aiError : W / 2;
+    var dx = goal - cpu.x, dead = 4;
+    if (Math.abs(dx) > dead){
+      var step = Math.sign(dx) * Math.min(Math.abs(dx), cpuSpeed * dt);
+      cpu.x = clampPaddle(cpu.x + step);
+    }
+
+    /* Ball — remember the leading edge so a fast ball can't tunnel a paddle */
+    var prevTop = ball.y - HALF, prevBot = ball.y + HALF;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    /* Side walls */
+    if (ball.x < HALF){ ball.x = HALF; ball.vx = Math.abs(ball.vx); }
+    else if (ball.x > W - HALF){ ball.x = W - HALF; ball.vx = -Math.abs(ball.vx); }
+
+    var cpuPadY = 10, playerPadY = H - 10 - PAD_H;
+
+    /* CPU paddle (top): ball's top edge crossed the paddle's bottom face */
+    if (ball.vy < 0 && prevTop > cpuPadY + PAD_H && ball.y - HALF <= cpuPadY + PAD_H &&
+        Math.abs(ball.x - cpu.x) <= PAD_W / 2 + HALF){
+      ball.y = cpuPadY + PAD_H + HALF;
+      hitPaddle(cpu.x, 1);
+    }
+    /* Player paddle (bottom): ball's bottom edge crossed the paddle's top face */
+    if (ball.vy > 0 && prevBot < playerPadY && ball.y + HALF >= playerPadY &&
+        Math.abs(ball.x - player.x) <= PAD_W / 2 + HALF){
+      ball.y = playerPadY - HALF;
+      hitPaddle(player.x, -1);
+      buzz(now);
+    }
+
+    /* Goals */
+    if (ball.y < -BALL) point('you');
+    else if (ball.y > H + BALL) point('cpu');
+  }
+  function hitPaddle(padX, dir){
+    ball.speed = Math.min(540, ball.speed * 1.045);
+    var off = Math.max(-1, Math.min(1, (ball.x - padX) / (PAD_W / 2)));
+    var ang = off * 0.96;                     /* up to ~55 degrees */
+    ball.vx = ball.speed * Math.sin(ang);
+    ball.vy = dir * ball.speed * Math.cos(ang);
+    ball.y += dir * 2;                        /* nudge clear of the paddle */
+    if (dir < 0) aiError = (Math.random() * 2 - 1) * 24;
+  }
+
+  /* ---------- Draw ---------- */
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+
+    /* Court boundary + centre line */
+    ctx.strokeStyle = 'rgba(47,185,255,.28)';
+    ctx.lineWidth = 2;
+    roundRect(1, 1, W - 2, H - 2, 10); ctx.stroke();
+    ctx.strokeStyle = 'rgba(234,246,255,.16)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(8, H / 2); ctx.lineTo(W - 8, H / 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(234,246,255,.10)';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 30, 0, Math.PI * 2); ctx.stroke();
+
+    /* CPU paddle — plain white */
+    ctx.fillStyle = '#D7E6F2';
+    roundRect(cpu.x - PAD_W / 2, 10, PAD_W, PAD_H, 5); ctx.fill();
+    /* Player paddle — electric blue */
+    ctx.fillStyle = '#2FB9FF';
+    ctx.shadowColor = 'rgba(47,185,255,.7)'; ctx.shadowBlur = 10;
+    roundRect(player.x - PAD_W / 2, H - 10 - PAD_H, PAD_W, PAD_H, 5); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    /* Ball — classic square */
+    if (state !== 'over'){
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(255,255,255,.65)'; ctx.shadowBlur = 8;
+      ctx.fillRect(ball.x - HALF, ball.y - HALF, BALL, BALL);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  /* ---------- Loop — frozen while the page is hidden ---------- */
+  var lastT = performance.now();
+  function loop(now){
+    requestAnimationFrame(loop);
+    var dt = Math.min((now - lastT) / 1000, 0.033);
+    lastT = now;
+    if (document.hidden || dt <= 0){ draw(); return; }
+    update(dt, now);
+    draw();
+  }
+  document.addEventListener('visibilitychange', function(){ lastT = performance.now(); });
+
+  newGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

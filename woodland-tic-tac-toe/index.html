@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<link rel="icon" href="data:," />
+<title>Woodland Tic-Tac-Toe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-family:"Nunito",system-ui,sans-serif}
+  #stage{position:fixed;left:50%;top:50%;width:480px;height:480px;overflow:hidden;background:#000;transform-origin:center center}
+  /* Wood frame: locked geometry 144 corner / 12 rim / 150x46 notch */
+  .wood-base{position:absolute;inset:0;background:repeating-linear-gradient(93deg,#7a4e26 0 18px,#8a5a2e 18px 34px,#6e4522 34px 52px,#83552c 52px 68px)}
+  .inner-panel{position:absolute;inset:12px;border-radius:132px;background:radial-gradient(420px 380px at 50% 18%, #2a4a2b 0%, #1c3520 42%, #122418 72%, #0b1a10 100%);box-shadow:inset 0 0 0 2px #2e1c0d, inset 0 0 60px rgba(0,0,0,.55);overflow:hidden}
+  .inner-panel::after{content:"";position:absolute;inset:0;background:radial-gradient(6px 6px at 18% 22%, rgba(255,214,120,.55) 50%, transparent 51%),radial-gradient(4px 4px at 82% 30%, rgba(255,214,120,.45) 50%, transparent 51%),radial-gradient(5px 5px at 76% 78%, rgba(168,216,141,.35) 50%, transparent 51%),radial-gradient(4px 4px at 24% 84%, rgba(255,214,120,.35) 50%, transparent 51%);pointer-events:none}
+  .notch-layer{position:absolute;inset:0;background:repeating-linear-gradient(93deg,#7a4e26 0 18px,#8a5a2e 18px 34px,#6e4522 34px 52px,#83552c 52px 68px);clip-path:path("M 165 0 L 165 14 C 198 14, 195 60, 240 60 C 285 60, 282 14, 315 14 L 315 0 Z");z-index:3}
+  .notch-stroke{position:absolute;inset:0;z-index:4;pointer-events:none}
+  /* Red quit button — right notch strip, launches the Games launcher (../apps/).
+     Shrunk 25% from Fidget's verified-good exit pill size (86x38): now
+     65x29 at top:29px, right:99px — spans x 317-381, y 29-57, centre
+     (349,43), the SAME centre as the 86x38 pill had, centred in the
+     right notch space by the same single standard used in every game.
+     Bounds check vs the panel's 132px corner radius (corner centre
+     (336,144)): the pill's farthest point, its top-right corner (381,29),
+     is sqrt(45^2+115^2) ≈ 123.5px out, well inside the panel arc, so
+     the pill is fully in bounds and never crosses onto the wood frame.
+     Left edge x=317 clears the camera keep-clear zone (ends x 304) and
+     the dip curve; bottom y=57 stops above the title/content flow. */
+  .quit-btn{position:absolute;top:29px;right:99px;width:65px;height:29px;z-index:10;display:flex;align-items:center;justify-content:center;gap:4px;background:#D92B2B;border:2px solid #7E1414;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);color:#fff;font-family:inherit;font-size:12px;font-weight:900;letter-spacing:.2px;line-height:1;text-decoration:none;cursor:pointer}
+  .quit-btn:active{transform:scale(.96)}
+  .quit-btn:focus-visible{outline:3px solid #FFF3C4;outline-offset:2px}
+  .leaf-deco{position:absolute;z-index:1;opacity:.25;pointer-events:none}
+  .content{position:absolute;inset:12px;z-index:5;display:flex;flex-direction:column;align-items:center;padding:56px 6px 8px}
+  /* Title — left notch strip, vertically centred in the header band.
+     The strip container spans y 0-86 with flex centring, so the title's
+     visual centre sits at y=43: the exact centre line of the quit pill
+     (349,43) in the right strip, so title and pill read as one level
+     header row. Horizontal fit at that height: the panel's corner curve
+     (centre (144,144), r 132) puts the panel's left boundary at ~x73
+     around y=33, so left:79px keeps the text inside the green; at 19px
+     the text ends ~x185, clear of the teardrop dip's left curve
+     (~x191 at y~35, widening downward). The leaf glyph is dropped —
+     at this strip width it would push the text into the dip. */
+  h1.title{position:absolute;left:79px;top:0;height:86px;z-index:6;display:flex;align-items:center;margin:0;line-height:1.05;font-size:19px;font-weight:900;color:#FFF3C4;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  h1.title span{color:#A8D08D}
+  .status{margin-top:4px}
+  .status-pill{background:#0d1f11;border:1.5px solid #4a6b3f;color:#FFF6DB;font-size:17px;font-weight:800;line-height:1;padding:7px 14px;border-radius:999px;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+  .status-pill.win{background:#E9C46A;color:#1c2a12;border-color:#FFF3C4}
+  /* slim score bar — tap to reset scores */
+  .scorebar{margin-top:6px;min-height:38px;border:1.5px solid #3d5c34;background:#0d1f11;color:#FFF6DB;border-radius:999px;font-family:inherit;font-size:17px;font-weight:900;padding:7px 16px;cursor:pointer;display:flex;gap:14px;align-items:center;line-height:1}
+  .scorebar .sx{color:#E9C46A}.scorebar .so{color:#A8D08D}.scorebar .sd{color:#C9D9B8}
+  .scorebar .on{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:3px}
+  .scorebar:active{transform:scale(.98)}
+  .board-wrap{position:relative}
+  .board{display:grid;grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,76px);gap:7px;background:#3e2712;padding:8px;border-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 0 0 2px #8a5a2e}
+  .cell{width:76px;height:76px;border:none;border-radius:12px;background:#1e3a22;box-shadow:inset 0 0 0 2px #4a6b3f, inset 0 -5px 0 rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .cell:active{transform:scale(.97)}
+  .cell:focus-visible{outline:3px solid #FFF3C4;outline-offset:2px}
+  .cell.win-cell{background:#5a4a1a;box-shadow:inset 0 0 0 3px #E9C46A, 0 0 18px rgba(233,196,106,.45)}
+  .cell svg{width:54px;height:54px;display:block}
+  .cell .pop{animation:pop .22s ease-out}
+  @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+  @media (prefers-reduced-motion: reduce){.cell .pop{animation:none}.cell:active{transform:none}.scorebar:active{transform:none}}
+  /* Play row: board centred, controls in vertical stacks in the side
+     columns flanking it — nothing interactive sits in a bottom row any
+     more, so nothing can run off the bottom of the screen. Row spans
+     x 25-455, y ~156-414: the columns sit in the straight-side zone
+     and stay clear of the panel's corner curves (worst case, the right
+     column's bottom at y~372, where the corner boundary is ~x463). */
+  .play-row{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+  .side-col{width:78px;flex:0 0 78px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .seg{display:flex;background:#0d1f11;border:1.5px solid #4a6b3f;border-radius:999px;padding:3px;gap:3px}
+  .seg button{min-height:40px;border:none;background:transparent;color:#C9D9B8;font-family:inherit;font-size:14px;font-weight:900;padding:7px 11px;border-radius:999px;cursor:pointer;line-height:1;white-space:nowrap}
+  .seg button[aria-pressed="true"]{background:#E9C46A;color:#241a08}
+  .seg button[aria-pressed="true"].green{background:#A8D08D;color:#14240e}
+  .seg-v{flex-direction:column;border-radius:20px;width:100%}
+  .seg-v button{min-height:54px;width:100%;white-space:normal;text-align:center;line-height:1.15;padding:6px 4px;border-radius:16px;font-size:12px}
+  .round-btn{width:48px;height:48px;flex:0 0 48px;border-radius:50%;border:2px solid #FFF3C4;background:#E9C46A;color:#241a08;font-size:24px;font-weight:900;cursor:pointer;line-height:1;padding:0}
+  .side-col .round-btn{margin-top:10px}
+  .round-btn:active{transform:scale(.95)}
+  .hint{margin-top:5px;font-size:13px;font-weight:700;color:#9db98f;line-height:1}
+  .hidden{display:none !important}
+  .burst{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+  .burst i{position:absolute;left:50%;top:46%;width:14px;height:14px;background:#A8D08D;border-radius:0 12px 0 12px;opacity:0}
+  .burst.go i{animation:fly .8s ease-out forwards}
+  .burst i:nth-child(2){background:#E9C46A}.burst i:nth-child(4){background:#E9C46A}.burst i:nth-child(6){background:#7FB069}
+  @keyframes fly{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(220deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Woodland Tic-Tac-Toe">
+  <div class="wood-base"></div>
+  <div class="inner-panel">
+    <svg class="leaf-deco" style="left:20px;top:96px" width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16Z" fill="#A8D08D"/><path d="M4 20C8 14 12 10 20 4" stroke="#1c3520" stroke-width="1.4"/></svg>
+    <svg class="leaf-deco" style="right:18px;top:128px;transform:scaleX(-1)" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M20 4C10 4 4 10 4 20c10 0 16-6 16-16Z" fill="#E9C46A"/><path d="M4 20C8 14 12 10 20 4" stroke="#1c3520" stroke-width="1.4"/></svg>
+  </div>
+  <div class="notch-layer"></div>
+  <svg class="notch-stroke" width="480" height="480" viewBox="0 0 480 480" fill="none" aria-hidden="true">
+    <path d="M 145 14 L 165 14 C 198 14, 195 60, 240 60 C 285 60, 282 14, 315 14 L 335 14" stroke="#2e1c0d" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+
+  <a class="quit-btn" href="../apps/" aria-label="Quit to Games launcher">✕ QUIT</a>
+
+  <h1 class="title">Tic-Tac-<span>Toe</span></h1>
+
+  <div class="content">
+    <div class="status"><div id="status" class="status-pill" role="status" aria-live="polite">Acorn starts — your turn</div></div>
+
+    <button class="scorebar" id="scorebar" type="button" aria-label="Scores. Tap to reset scores.">
+      <span class="sx" id="labX">✕ <span id="scoreX">0</span></span>
+      <span class="sd">Draws <span id="scoreD">0</span></span>
+      <span class="so" id="labO">○ <span id="scoreO">0</span></span>
+    </button>
+
+    <div class="play-row">
+      <div class="side-col">
+        <div class="seg seg-v" role="group" aria-label="Opponent">
+          <button id="modeFriend" aria-pressed="false">2 Players</button>
+          <button id="modeCpu" aria-pressed="true">Vs<br>Computer</button>
+        </div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board"></div>
+        <div class="burst" id="burst" aria-hidden="true"><i style="--dx:-100px;--dy:-80px"></i><i style="--dx:90px;--dy:-90px"></i><i style="--dx:-120px;--dy:25px"></i><i style="--dx:120px;--dy:15px"></i><i style="--dx:-45px;--dy:95px"></i><i style="--dx:55px;--dy:90px"></i></div>
+      </div>
+
+      <div class="side-col">
+        <div class="seg seg-v" id="diffSeg" role="group" aria-label="Difficulty">
+          <button id="diffEasy" aria-pressed="false">Sprout</button>
+          <button id="diffHard" class="green" aria-pressed="true">Forest</button>
+        </div>
+        <button class="round-btn" id="newBtn" type="button" aria-label="New round" title="New round">↻</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  function fit(){var s=Math.min(innerWidth,innerHeight)/480;stage.style.transform='translate(-50%,-50%) scale('+s+')';}
+  addEventListener('resize',fit);fit();
+  document.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+  var X='X', O='O';
+  var boardEl=document.getElementById('board');
+  var statusEl=document.getElementById('status');
+  var scoreXEl=document.getElementById('scoreX'), scoreOEl=document.getElementById('scoreO'), scoreDEl=document.getElementById('scoreD');
+  var labX=document.getElementById('labX'), labO=document.getElementById('labO');
+  var burstEl=document.getElementById('burst');
+
+  var cells=[];
+  var state=['','','','','','','','',''];
+  var current=X, gameOver=false, vsCpu=true, hard=true, cpuTimer=null;
+  var scores={X:0,O:0,D:0};
+  var LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function markSVG(p){
+    if(p===X){
+      return '<svg class="pop" viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M14 12 C 24 22, 36 34, 47 48" stroke="#5C3D21" stroke-width="9" stroke-linecap="round"/><path d="M14 12 C 24 22, 36 34, 47 48" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/><path d="M47 12 C 37 22, 25 34, 14 48" stroke="#5C3D21" stroke-width="9" stroke-linecap="round"/><path d="M47 12 C 37 22, 25 34, 14 48" stroke="#D9A441" stroke-width="5" stroke-linecap="round"/><circle cx="30" cy="30" r="4" fill="#FFF3C4"/></svg>';
+    }
+    return '<svg class="pop" viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M30 7 C 44 12, 51 22, 49 34 C 47 47, 38 54, 28 53 C 16 52, 9 43, 10 31 C 11 19, 18 10, 30 7 Z" fill="#2f5d33" stroke="#A8D08D" stroke-width="4"/><path d="M30 14 C 24 24, 22 34, 24 46" stroke="#A8D08D" stroke-width="3" stroke-linecap="round"/><path d="M29 20 C 34 24, 38 25, 43 24 M28 30 C 22 33, 18 33, 14 32 M29 38 C 34 41, 38 41, 42 40" stroke="#7FB069" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  }
+  function nameOf(p){return p===X?'Acorn':'Leaf';}
+  function winnerOf(b){
+    for(var i=0;i<LINES.length;i++){var L=LINES[i];if(b[L[0]]&&b[L[0]]===b[L[1]]&&b[L[1]]===b[L[2]])return{w:b[L[0]],line:L};}
+    if(b.every(function(c){return c!=='';}))return{w:'D',line:null};
+    return null;
+  }
+  function setStatus(t,isWin){statusEl.textContent=t;statusEl.classList.toggle('win',!!isWin);}
+  function syncScores(){scoreXEl.textContent=scores.X;scoreOEl.textContent=scores.O;scoreDEl.textContent=scores.D;
+    labX.classList.toggle('on',!gameOver&&current===X);
+    labO.classList.toggle('on',!gameOver&&current===O);}
+  function render(winLine){
+    for(var i=0;i<9;i++){
+      cells[i].innerHTML=state[i]?markSVG(state[i]):'';
+      cells[i].classList.toggle('win-cell',!!(winLine&&winLine.indexOf(i)>=0));
+      cells[i].setAttribute('aria-label','Cell '+(i+1)+(state[i]?': '+nameOf(state[i]):': empty'));
+    }
+    syncScores();
+  }
+  function burst(){burstEl.classList.remove('go');void burstEl.offsetWidth;burstEl.classList.add('go');}
+  function finish(res){
+    gameOver=true;
+    if(res.w==='D'){scores.D++;setStatus("It's a draw — trail ends even",true);}
+    else{scores[res.w]++;burst();
+      if(vsCpu){setStatus(res.w===X?'You win! Acorn takes it 🎉':'Leaf wins this round',true);}
+      else setStatus(nameOf(res.w)+' wins! 🎉',true);}
+    render(res.line);
+  }
+  function place(i){
+    if(gameOver||state[i])return;
+    if(vsCpu&&current===O)return;
+    state[i]=current;
+    var res=winnerOf(state);
+    if(res){finish(res);return;}
+    current=(current===X?O:X);render(null);
+    if(vsCpu&&current===O){setStatus('Leaf is thinking…');cpuTimer=setTimeout(cpuMove,480);}
+    else setStatus(nameOf(current)+' — your turn');
+  }
+  function emptyIdx(b){var a=[];for(var i=0;i<9;i++)if(!b[i])a.push(i);return a;}
+  function minimax(b,isMax,depth){
+    var r=winnerOf(b);
+    if(r){if(r.w===O)return 10-depth;if(r.w===X)return depth-10;return 0;}
+    var best=isMax?-999:999, opts=emptyIdx(b);
+    for(var k=0;k<opts.length;k++){b[opts[k]]=isMax?O:X;var s=minimax(b,!isMax,depth+1);b[opts[k]]='';best=isMax?Math.max(best,s):Math.min(best,s);}
+    return best;
+  }
+  function cpuMove(){
+    if(gameOver)return;
+    var opts=emptyIdx(state), pick;
+    if(hard){
+      var best=-999;
+      for(var k=0;k<opts.length;k++){state[opts[k]]=O;var s=minimax(state,false,0);state[opts[k]]='';if(s>best){best=s;pick=opts[k];}}
+    }else{
+      pick=null;
+      for(var a=0;a<opts.length;a++){var c=state.slice();c[opts[a]]=O;var w1=winnerOf(c);if(w1&&w1.w===O){pick=opts[a];break;}}
+      if(pick===null)for(var b2=0;b2<opts.length;b2++){var c2=state.slice();c2[opts[b2]]=X;var w2=winnerOf(c2);if(w2&&w2.w===X){pick=opts[b2];break;}}
+      if(pick===null)pick=opts[Math.floor(Math.random()*opts.length)];
+    }
+    state[pick]=O;
+    var res=winnerOf(state);
+    if(res){finish(res);return;}
+    current=X;render(null);setStatus('Acorn — your turn');
+  }
+  function newRound(){
+    if(cpuTimer)clearTimeout(cpuTimer);
+    state=['','','','','','','','',''];current=X;gameOver=false;render(null);
+    setStatus('Acorn starts — your turn');
+  }
+  for(var i=0;i<9;i++){
+    (function(idx){
+      var b=document.createElement('button');b.className='cell';b.type='button';b.setAttribute('role','gridcell');
+      b.addEventListener('pointerdown',function(e){e.preventDefault();place(idx);});
+      boardEl.appendChild(b);cells.push(b);
+    })(i);
+  }
+  var modeFriend=document.getElementById('modeFriend'),modeCpu=document.getElementById('modeCpu');
+  var diffSeg=document.getElementById('diffSeg'),diffEasy=document.getElementById('diffEasy'),diffHard=document.getElementById('diffHard');
+  function syncMode(){
+    modeFriend.setAttribute('aria-pressed',String(!vsCpu));modeCpu.setAttribute('aria-pressed',String(vsCpu));
+    diffSeg.classList.toggle('hidden',!vsCpu);
+    diffEasy.setAttribute('aria-pressed',String(!hard));diffHard.setAttribute('aria-pressed',String(hard));
+  }
+  modeFriend.addEventListener('click',function(){if(!vsCpu)return;vsCpu=false;syncMode();newRound();});
+  modeCpu.addEventListener('click',function(){if(vsCpu)return;vsCpu=true;syncMode();newRound();});
+  diffEasy.addEventListener('click',function(){hard=false;syncMode();});
+  diffHard.addEventListener('click',function(){hard=true;syncMode();});
+  document.getElementById('newBtn').addEventListener('click',newRound);
+  document.getElementById('scorebar').addEventListener('click',function(){scores={X:0,O:0,D:0};newRound();});
+  syncMode();newRound();
+})();
+</script>
+</body>
+</html>

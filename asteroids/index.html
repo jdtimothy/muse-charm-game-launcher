@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark only">
+<link rel="icon" href="data:,">
+<title>Asteroids</title>
+<style>
+  :root{
+    color-scheme: dark only;
+    --ink:#EAF0FF;
+    --pale:#9FB6E8;
+    --line:#33477A;
+    --plate:#0A0F22;
+    --frame:#070B1D;
+    --red:#D92D20;
+    --red-dark:#B42318;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent}
+  body{font-family:Consolas,'Courier New',ui-monospace,monospace;color:var(--ink)}
+  #stage{position:fixed;left:50%;top:50%;width:480px;height:480px;overflow:hidden;background:var(--frame)}
+
+  /* ---------- Deep-space frame ----------
+     Rim follows the screen squircle, same construction as the
+     reference apps: border-radius 144 with inset shadow rings —
+     12px rim, 2px pale accent line, 2px inner edge (inner radius
+     128). The SVG layered on it adds the teardrop dip around the
+     camera: widest 150 at the frame inner line (y=14), soft point
+     46px below it (y=60), no straight line across the top centre. */
+  #frame{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:144px;
+    box-shadow:inset 0 0 0 12px var(--frame), inset 0 0 0 14px #5F7CC0,
+      inset 0 0 0 16px #1D2B4D}
+  .frame-svg{position:absolute;inset:0;z-index:3;pointer-events:none}
+
+  /* ---------- Notch chrome ----------
+     Left strip: title, justified to the notch, 18px outer inset limit,
+     vertically centred on y=43.5 — the notch band's midline (frame inner
+     edge y16 to dip bottom y60), same axis as the quit pill's centre.
+     Right strip: red quit anchor, same in every game. */
+  .chrome-left{position:absolute;top:29px;height:29px;left:18px;right:306px;z-index:6;
+    display:flex;align-items:center;justify-content:flex-end;
+    font-size:14px;font-weight:700;letter-spacing:2px;white-space:nowrap;color:var(--ink)}
+  /* Quit pill: Fidget's pill (86x38 at top:24, left:88, centre (131,43))
+     shrunk 25% to 65x29 and mirrored to the right notch strip with its
+     CENTRE kept on the exact mirror point (349,43) — box x 317-382,
+     y 29-58: left edge clears the dip end (~315), top-right corner sits
+     inside the frame's inner curve, bottom clears the HUD plates (y68). */
+  #quitBtn{position:absolute;left:317px;top:29px;width:65px;height:29px;z-index:6;
+    display:flex;align-items:center;justify-content:center;gap:4px;
+    background:var(--red);border:2px solid #FF8A80;border-radius:10px;
+    color:#fff;text-decoration:none;font-size:12.5px;font-weight:700;letter-spacing:.5px;
+    font-family:inherit;cursor:pointer}
+  #quitBtn:active{background:var(--red-dark)}
+
+  /* ---------- HUD: score / wave / lives on flat plates ---------- */
+  .hud{position:absolute;top:68px;height:32px;z-index:5;display:flex;align-items:center;
+    background:var(--plate);border:1px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:17px;font-weight:700;letter-spacing:1px;white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  #scorePlate{left:66px}
+  #wavePlate{left:50%;transform:translateX(-50%);color:var(--pale);font-size:15px}
+  #livesPlate{right:66px}
+
+  /* ---------- Play field ---------- */
+  #field{position:absolute;left:30px;top:110px;width:420px;height:250px;z-index:2;
+    background:#010208;border:1px solid #1D2B4D;border-radius:18px;overflow:hidden}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* Centre overlay: tap to start / restart */
+  #overlay{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;text-align:center;
+    background:rgba(1,2,8,.72);border:0;color:var(--ink);font-family:inherit;cursor:pointer;
+    padding:16px;min-height:48px;width:100%}
+  #overlay .big{font-size:30px;font-weight:700;letter-spacing:3px;line-height:1.15}
+  #overlay .sub{font-size:17px;color:var(--pale);letter-spacing:1px;line-height:1.35}
+  #overlay .score-line{font-size:20px;font-weight:700;letter-spacing:2px}
+  #overlay.hidden{display:none}
+
+  /* Wave banner */
+  #banner{position:absolute;left:0;right:0;top:120px;z-index:4;text-align:center;
+    font-size:24px;font-weight:700;letter-spacing:4px;color:var(--ink);
+    text-shadow:0 0 12px rgba(159,182,232,.7);opacity:0;transition:opacity .25s ease;
+    pointer-events:none}
+  #banner.show{opacity:1}
+
+  /* ---------- Controls: bottom band, inset toward centre ---------- */
+  .controls{position:absolute;left:76px;right:76px;top:372px;height:64px;z-index:5;
+    display:flex;align-items:stretch;justify-content:center;gap:10px}
+  .cbtn{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:#0D1430;border:2px solid var(--line);border-radius:16px;color:var(--ink);
+    font-family:inherit;cursor:pointer;padding:4px 0;min-height:52px}
+  .cbtn svg{width:24px;height:24px;display:block}
+  .cbtn .lbl{font-size:13px;font-weight:700;letter-spacing:1.5px;line-height:1}
+  .cbtn.held{background:#1B2A5E;border-color:var(--pale);filter:brightness(1.3)}
+  #btnLeft,#btnRight{width:66px}
+  #btnThrust{width:82px}
+  #btnFire{width:104px;background:#3D0A12;border-color:#E5484D;color:#FFD9D6}
+  #btnFire .lbl{font-size:17px;letter-spacing:2px}
+  #btnFire.held{background:#5C101B;border-color:#FF8A80}
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- Frame: #frame div draws the squircle rim; this SVG adds the rim
+       starfield and the teardrop dip around the camera -->
+  <div id="frame"></div>
+  <svg class="frame-svg" viewBox="0 0 480 480" aria-hidden="true">
+    <!-- starfield dots in the rim band -->
+    <g fill="#BFD2FF">
+      <circle cx="8" cy="200" r="1.4" opacity=".8"/><circle cx="8" cy="290" r="1.1" opacity=".55"/>
+      <circle cx="472" cy="200" r="1.4" opacity=".8"/><circle cx="472" cy="290" r="1.1" opacity=".55"/>
+      <circle cx="110" cy="7" r="1.2" opacity=".6"/><circle cx="370" cy="7" r="1.2" opacity=".6"/>
+      <circle cx="110" cy="473" r="1.2" opacity=".6"/><circle cx="370" cy="473" r="1.2" opacity=".6"/>
+      <circle cx="52" cy="52" r="1.1" opacity=".45"/><circle cx="428" cy="52" r="1.1" opacity=".45"/>
+      <circle cx="52" cy="428" r="1.1" opacity=".45"/><circle cx="428" cy="428" r="1.1" opacity=".45"/>
+    </g>
+    <!-- teardrop dip fill (frame colour) over the rim -->
+    <path fill="#070B1D" d="M165 0 L165 14 C198 14 194.7 60 240 60 C285.3 60 282 14 315 14 L315 0 Z"/>
+    <!-- pale vector accent: inner edge line, running unbroken into the dip -->
+    <path fill="none" stroke="#5F7CC0" stroke-width="2" d="
+      M145 14 L165 14 C198 14 194.7 60 240 60 C285.3 60 282 14 315 14 L335 14"/>
+  </svg>
+
+  <div class="chrome-left" aria-hidden="true">ASTEROIDS</div>
+  <a id="quitBtn" href="../apps/" aria-label="Quit to Games launcher">&#10005; QUIT</a>
+
+  <div class="hud" id="scorePlate">SCORE <span id="scoreVal">&nbsp;0</span></div>
+  <div class="hud" id="wavePlate">WAVE 1</div>
+  <div class="hud" id="livesPlate" aria-label="Lives">&#9650;&#9650;&#9650;</div>
+
+  <div id="banner" aria-hidden="true"></div>
+
+  <div id="field">
+    <canvas id="game" width="840" height="500"></canvas>
+    <button id="overlay" type="button">
+      <span class="big" id="ovTitle">ASTEROIDS</span>
+      <span class="score-line" id="ovScore" style="display:none"></span>
+      <span class="sub" id="ovSub">Blast the rocks. Don&rsquo;t get hit.<br>Tap to start</span>
+    </button>
+  </div>
+
+  <div class="controls">
+    <button class="cbtn" id="btnLeft" type="button" aria-label="Rotate left">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.5 9a8 8 0 1 1 -1 6"/><path d="M4 4v5h5"/>
+      </svg><span class="lbl">LEFT</span>
+    </button>
+    <button class="cbtn" id="btnRight" type="button" aria-label="Rotate right">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M19.5 9a8 8 0 1 0 1 6"/><path d="M20 4v5h-5"/>
+      </svg><span class="lbl">RIGHT</span>
+    </button>
+    <button class="cbtn" id="btnThrust" type="button" aria-label="Thrust">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3 L19 20 L12 16 L5 20 Z"/>
+      </svg><span class="lbl">THRUST</span>
+    </button>
+    <button class="cbtn" id="btnFire" type="button" aria-label="Fire">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+        <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>
+      </svg><span class="lbl">FIRE</span>
+    </button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var stage = document.getElementById('stage');
+  function fit(){ var s = Math.min(innerWidth, innerHeight) / 480;
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+  addEventListener('resize', fit); fit();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  /* ---------- Haptics: one weak 8ms tick, throttled ---------- */
+  var lastBuzz = 0;
+  function buzz(){
+    var now = performance.now();
+    if (now - lastBuzz < 140) return;
+    lastBuzz = now;
+    if (navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
+  }
+
+  /* ---------- Canvas ---------- */
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = 420, H = 250;              /* CSS play size; canvas backing is 2x */
+  ctx.scale(2, 2);
+
+  var stars = [];
+  for (var i = 0; i < 70; i++){
+    stars.push({ x: Math.random()*W, y: Math.random()*H,
+      r: Math.random() < 0.85 ? 1 : 1.8, a: 0.25 + Math.random()*0.55 });
+  }
+
+  /* ---------- Game state ---------- */
+  var TAU = Math.PI * 2;
+  var state = 'ready';               /* ready | playing | over */
+  var score = 0, lives = 3, wave = 1;
+  var ship, bullets, rocks, parts;
+  var fireCd = 0, bannerT = 0;
+
+  var scoreVal = document.getElementById('scoreVal');
+  var wavePlate = document.getElementById('wavePlate');
+  var livesPlate = document.getElementById('livesPlate');
+  var overlay = document.getElementById('overlay');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovScore = document.getElementById('ovScore');
+  var ovSub = document.getElementById('ovSub');
+  var banner = document.getElementById('banner');
+
+  function hud(){
+    scoreVal.innerHTML = '&nbsp;' + score;
+    wavePlate.textContent = 'WAVE ' + wave;
+    var s = '';
+    for (var i = 0; i < lives; i++) s += '▲';
+    livesPlate.textContent = s || '—';
+  }
+
+  function newShip(){
+    return { x: W/2, y: H/2, vx: 0, vy: 0, a: -Math.PI/2, inv: 2.2, dead: 0 };
+  }
+  function rock(x, y, r){
+    var n = 9 + (Math.random()*4 | 0), verts = [];
+    for (var i = 0; i < n; i++) verts.push(0.72 + Math.random()*0.5);
+    var sp = 18 + Math.random()*38, dir = Math.random()*TAU;
+    return { x: x, y: y, r: r, vx: Math.cos(dir)*sp, vy: Math.sin(dir)*sp,
+      a: Math.random()*TAU, va: (Math.random()-0.5)*1.4, verts: verts };
+  }
+  function spawnWave(){
+    rocks = [];
+    var count = 3 + wave;            /* wave 1 = 4, +1 each wave */
+    for (var i = 0; i < count; i++){
+      var x, y, tries = 0;
+      do { x = 30 + Math.random()*(W-60); y = 30 + Math.random()*(H-60); tries++; }
+      while (Math.hypot(x - ship.x, y - ship.y) < 95 && tries < 20);
+      rocks.push(rock(x, y, 38));
+    }
+    showBanner('WAVE ' + wave);
+  }
+  function showBanner(t){
+    banner.textContent = t;
+    banner.classList.add('show');
+    bannerT = 1.6;
+  }
+  function burst(x, y, n, col){
+    for (var i = 0; i < n; i++){
+      var dir = Math.random()*TAU, sp = 30 + Math.random()*110;
+      parts.push({ x: x, y: y, vx: Math.cos(dir)*sp, vy: Math.sin(dir)*sp,
+        life: 0.45 + Math.random()*0.4, col: col });
+    }
+  }
+  function startGame(){
+    score = 0; lives = 3; wave = 1;
+    bullets = []; parts = [];
+    ship = newShip();
+    spawnWave();
+    state = 'playing';
+    overlay.classList.add('hidden');
+    hud();
+  }
+
+  overlay.addEventListener('click', function(){ startGame(); });
+
+  /* ---------- Controls: held-state buttons (multi-touch) ---------- */
+  var held = { left: false, right: false, thrust: false, fire: false };
+  function bindHold(id, key){
+    var el = document.getElementById(id);
+    function on(e){ e.preventDefault(); held[key] = true; el.classList.add('held'); }
+    function off(e){ if (e) e.preventDefault(); held[key] = false; el.classList.remove('held'); }
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  }
+  bindHold('btnLeft', 'left');
+  bindHold('btnRight', 'right');
+  bindHold('btnThrust', 'thrust');
+  bindHold('btnFire', 'fire');
+
+  /* Desktop preview keys (bonus; the Charm is touch-first) */
+  var KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'thrust', ' ': 'fire' };
+  addEventListener('keydown', function(e){
+    var k = KEYMAP[e.key];
+    if (k){ held[k] = true; e.preventDefault(); }
+    if ((e.key === 'Enter' || e.key === ' ') && state !== 'playing' && e.key === 'Enter') startGame();
+  });
+  addEventListener('keyup', function(e){
+    var k = KEYMAP[e.key];
+    if (k){ held[k] = false; e.preventDefault(); }
+  });
+
+  /* ---------- Update ---------- */
+  function wrap(o, m){
+    if (o.x < -m) o.x += W + m*2; if (o.x > W + m) o.x -= W + m*2;
+    if (o.y < -m) o.y += H + m*2; if (o.y > H + m) o.y -= H + m*2;
+  }
+  function shipSafe(){
+    for (var i = 0; i < rocks.length; i++){
+      if (Math.hypot(rocks[i].x - W/2, rocks[i].y - H/2) < rocks[i].r + 34) return false;
+    }
+    return true;
+  }
+  function gameOver(){
+    state = 'over';
+    ovTitle.textContent = 'GAME OVER';
+    ovScore.style.display = 'block';
+    ovScore.textContent = 'SCORE ' + score;
+    ovSub.innerHTML = 'Wave ' + wave + ' reached.<br>Tap to play again';
+    overlay.classList.remove('hidden');
+  }
+
+  function update(dt){
+    if (bannerT > 0){ bannerT -= dt; if (bannerT <= 0) banner.classList.remove('show'); }
+    if (state !== 'playing') return;
+
+    /* Ship */
+    if (ship.dead > 0){
+      ship.dead -= dt;
+      if (ship.dead <= 0){
+        if (lives <= 0){ gameOver(); return; }
+        if (shipSafe()){ ship = newShip(); }
+        else ship.dead = 0.4;
+      }
+    } else {
+      if (held.left)  ship.a -= 3.6 * dt;
+      if (held.right) ship.a += 3.6 * dt;
+      if (held.thrust){
+        ship.vx += Math.cos(ship.a) * 300 * dt;
+        ship.vy += Math.sin(ship.a) * 300 * dt;
+      }
+      ship.vx *= Math.pow(0.35, dt);   /* gentle drag */
+      ship.vy *= Math.pow(0.35, dt);
+      var sp = Math.hypot(ship.vx, ship.vy);
+      if (sp > 300){ ship.vx = ship.vx / sp * 300; ship.vy = ship.vy / sp * 300; }
+      ship.x += ship.vx * dt;
+      ship.y += ship.vy * dt;
+      wrap(ship, 12);
+      if (ship.inv > 0) ship.inv -= dt;
+
+      /* Fire */
+      fireCd -= dt;
+      if (held.fire && fireCd <= 0 && bullets.length < 6){
+        fireCd = 0.19;
+        bullets.push({ x: ship.x + Math.cos(ship.a)*13, y: ship.y + Math.sin(ship.a)*13,
+          vx: Math.cos(ship.a)*430 + ship.vx*0.4, vy: Math.sin(ship.a)*430 + ship.vy*0.4,
+          life: 0.85 });
+      }
+    }
+
+    /* Bullets */
+    for (var bi = bullets.length - 1; bi >= 0; bi--){
+      var b = bullets[bi];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      wrap(b, 4);
+      if (b.life <= 0) bullets.splice(bi, 1);
+    }
+
+    /* Rocks */
+    for (var ri = 0; ri < rocks.length; ri++){
+      var r = rocks[ri];
+      r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.va * dt;
+      wrap(r, r.r);
+    }
+
+    /* Bullet vs rock */
+    for (var i2 = rocks.length - 1; i2 >= 0; i2--){
+      var rk = rocks[i2], hit = false;
+      for (var j = bullets.length - 1; j >= 0; j--){
+        if (Math.hypot(bullets[j].x - rk.x, bullets[j].y - rk.y) < rk.r + 3){
+          bullets.splice(j, 1); hit = true; break;
+        }
+      }
+      if (!hit) continue;
+      rocks.splice(i2, 1);
+      burst(rk.x, rk.y, rk.r > 30 ? 12 : rk.r > 16 ? 9 : 6, '#9FB6E8');
+      buzz();
+      if (rk.r > 30){ score += 20; rocks.push(rock(rk.x, rk.y, 22), rock(rk.x, rk.y, 22)); }
+      else if (rk.r > 16){ score += 50; rocks.push(rock(rk.x, rk.y, 13), rock(rk.x, rk.y, 13)); }
+      else score += 100;
+      hud();
+    }
+
+    /* Ship vs rock */
+    if (ship.dead <= 0 && ship.inv <= 0){
+      for (var k = 0; k < rocks.length; k++){
+        if (Math.hypot(rocks[k].x - ship.x, rocks[k].y - ship.y) < rocks[k].r + 9){
+          burst(ship.x, ship.y, 18, '#FFFFFF');
+          buzz();
+          lives--; hud();
+          ship.dead = 1.1;
+          ship.vx = 0; ship.vy = 0;
+          break;
+        }
+      }
+    }
+
+    /* Particles */
+    for (var pi = parts.length - 1; pi >= 0; pi--){
+      var p = parts[pi];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) parts.splice(pi, 1);
+    }
+
+    /* Wave clear */
+    if (rocks.length === 0 && state === 'playing'){
+      wave++;
+      ship.inv = Math.max(ship.inv, 1.6);
+      spawnWave();
+      hud();
+    }
+  }
+
+  /* ---------- Draw: white/pale vector lines on black ---------- */
+  function draw(){
+    ctx.fillStyle = '#010208';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#BFD2FF';
+    for (var i = 0; i < stars.length; i++){
+      ctx.globalAlpha = stars[i].a;
+      ctx.fillRect(stars[i].x, stars[i].y, stars[i].r, stars[i].r);
+    }
+    ctx.globalAlpha = 1;
+
+    if (state === 'ready'){
+      /* attract-mode drifting rocks behind the overlay */
+      ctx.strokeStyle = 'rgba(159,182,232,.35)';
+      ctx.lineWidth = 1.5;
+      return;
+    }
+
+    /* Rocks */
+    ctx.strokeStyle = '#C7D6F7';
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    for (var ri = 0; ri < rocks.length; ri++){
+      var r = rocks[ri];
+      ctx.beginPath();
+      for (var vi = 0; vi < r.verts.length; vi++){
+        var ang = r.a + vi / r.verts.length * TAU;
+        var rad = r.r * r.verts[vi];
+        var px = r.x + Math.cos(ang) * rad, py = r.y + Math.sin(ang) * rad;
+        if (vi === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+
+    /* Bullets */
+    ctx.fillStyle = '#FFFFFF';
+    for (var bi = 0; bi < bullets.length; bi++){
+      ctx.beginPath();
+      ctx.arc(bullets[bi].x, bullets[bi].y, 2.2, 0, TAU);
+      ctx.fill();
+    }
+
+    /* Particles */
+    for (var pi = 0; pi < parts.length; pi++){
+      var p = parts[pi];
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.col;
+      ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+    }
+    ctx.globalAlpha = 1;
+
+    /* Ship (blink while invulnerable) */
+    if (ship.dead <= 0 && !(ship.inv > 0 && (performance.now() / 130 | 0) % 2 === 0)){
+      ctx.save();
+      ctx.translate(ship.x, ship.y);
+      ctx.rotate(ship.a);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.9;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(14, 0); ctx.lineTo(-10, 9); ctx.lineTo(-6, 0); ctx.lineTo(-10, -9);
+      ctx.closePath(); ctx.stroke();
+      if (held.thrust && state === 'playing'){
+        ctx.strokeStyle = '#FFB35C';
+        ctx.beginPath();
+        ctx.moveTo(-8, 4.5); ctx.lineTo(-16 - Math.random()*6, 0); ctx.lineTo(-8, -4.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- Main loop, paused while hidden ---------- */
+  var last = performance.now(), running = true;
+  function loop(now){
+    requestAnimationFrame(loop);
+    var dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (!running) return;
+    update(dt);
+    draw();
+  }
+  requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange', function(){
+    running = !document.hidden;
+    last = performance.now();
+  });
+
+  ship = newShip();
+  bullets = []; parts = []; rocks = [];
+  hud();
+})();
+</script>
+</body>
+</html>

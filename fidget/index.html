@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<meta name="color-scheme" content="light only" />
+<link rel="icon" href="data:," />
+<title>Fidget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light only;
+    --device:#fff7e6;
+    --device-hi:#fff8e7;
+    --device-lo:#ffe8cc;
+    --device-edge:#ffd6a5;
+    --screen:#fffdf7;
+    --ink:#3a2e3f;
+    --muted:#7d6e87;
+    --pink:#ffb3d9; --pink-d:#ff7eb6;
+    --blue:#a8d8ff; --blue-d:#5aa9e6;
+    --mint:#a7e8d0; --mint-d:#3cb48a;
+    --lav:#d0bfff; --lav-d:#9775fa;
+    --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--device);overflow:hidden;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent}
+  body{font-family:"Baloo 2",system-ui,sans-serif;color:var(--ink)}
+  #stage{
+    position:fixed;left:50%;top:50%;width:480px;height:480px;overflow:hidden;
+    clip-path:inset(0 round 144px);
+    background:linear-gradient(145deg,var(--device-hi),var(--device) 42%,var(--device-lo));
+  }
+  /* Beveled rim — inset light/shade only, runs edge-to-edge under the hardware clip */
+  .bevel{
+    position:absolute;inset:0;pointer-events:none;z-index:30;
+    box-shadow:
+      inset 4px 4px 0 rgba(255,255,255,.95),
+      inset -6px -6px 0 rgba(160,90,20,.14),
+      inset 0 0 0 3px rgba(255,213,165,.85),
+      inset 0 10px 24px rgba(255,255,255,.55),
+      inset 0 -14px 28px rgba(160,90,20,.12);
+  }
+  .screen{
+    position:absolute;inset:16px;
+    background:var(--screen);
+    border-radius:118px;
+    box-shadow:
+      inset 0 3px 10px rgba(70,40,60,.20),
+      inset 0 -2px 0 rgba(255,255,255,.9),
+      inset 0 0 0 2px rgba(255,255,255,.65);
+  }
+  /* Frame notch — the device rim dips down in one smooth teardrop around the
+     camera (guide geometry for a 16px rim: 150px wide at the inner line,
+     46px deep at centre, bottom at y=64 where the safe content top begins) */
+  .notch{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .content{
+    position:absolute;left:48px;right:48px;top:64px;bottom:48px;
+    display:flex;flex-direction:column;gap:8px;z-index:2;
+  }
+
+  /* Top bar — counter left, toggles right; centre stays clear of the camera zone */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;height:48px;flex:none}
+  .counter{
+    display:flex;align-items:baseline;gap:7px;
+    background:var(--ink);color:#fff;border-radius:999px;padding:6px 14px 7px 13px;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.15);
+  }
+  .counter span{font-size:13px;letter-spacing:.1em;font-weight:800;opacity:.85}
+  .counter b{font-size:28px;line-height:1;min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+  .toggles{display:flex;gap:8px;align-items:center}
+  .toggle-btn{
+    width:48px;height:48px;border-radius:50%;border:2px solid rgba(0,0,0,.06);
+    background:var(--card);font-size:20px;cursor:pointer;display:grid;place-items:center;
+    box-shadow:0 3px 0 rgba(0,0,0,.12);transition:transform .08s,box-shadow .08s,opacity .2s;
+    font-family:inherit;padding:0;
+  }
+  .toggle-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .toggle-btn[aria-pressed="false"]{opacity:.45;filter:grayscale(.6)}
+  .reset{
+    height:48px;padding:0 15px;border-radius:999px;border:2px solid rgba(0,0,0,.06);background:var(--card);
+    font-family:inherit;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer;
+    box-shadow:0 3px 0 rgba(0,0,0,.1);white-space:nowrap;
+  }
+  .reset:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.1)}
+
+  /* Exit — quits back to the Games launcher. Styled as a native Fidget pill
+     (same card stock, border and press shadow as Reset/the toggles), with a
+     pink ✕ so it reads as quit in Fidget's own language. It lives in the
+     LEFT notch strip, centred in that strip: at the pill's mid-height
+     (y≈43) the usable strip runs from the screen's left edge (x≈59 on the
+     corner arc) to the camera dip edge (x≈198), centre ≈129 — the pill
+     (left:88px, ~86px wide) centres at ≈131. Vertically it sits in the
+     y 0-64 strip at top:24px, the same placement the right-side version
+     was verified with, mirrored: its rounded top-left corner clears the
+     screen's corner arc (centre 134,134 r=118; stage clip centre 144,144
+     r=144) by ~4px, its right edge (≈174) stays clear of the camera
+     keep-clear zone (x 176-304) and the notch dip, and its bottom (62)
+     stops just above the top bar — no part of it touches the rim/bevel
+     or leaves the screen. Nothing else occupies the left notch strip. */
+  .exit-btn{
+    position:absolute;top:24px;left:88px;z-index:25;
+    display:flex;align-items:center;gap:5px;height:38px;padding:0 14px 0 11px;
+    border-radius:999px;border:2px solid rgba(0,0,0,.06);background:var(--card);
+    font-family:inherit;font-weight:800;font-size:14px;letter-spacing:.05em;color:var(--ink);
+    text-decoration:none;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.1);
+  }
+  .exit-btn .x{color:#d6336c;font-size:15px;line-height:1;font-weight:800}
+  .exit-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.1)}
+  body.dark .exit-btn{border-color:rgba(255,255,255,.1);box-shadow:0 3px 0 rgba(0,0,0,.4)}
+  body.dark .exit-btn .x{color:#ff8fc2}
+
+  /* Volume panel — opens under the top bar when the speaker icon is tapped */
+  .volume-panel{
+    position:absolute;top:56px;right:0;width:336px;z-index:20;
+    background:var(--card);border-radius:22px;padding:16px 16px 10px;
+    box-shadow:0 14px 30px rgba(60,30,60,.28),inset 0 0 0 2px rgba(0,0,0,.05);
+  }
+  .volume-panel[hidden]{display:none}
+  .vol-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
+  .vol-label{font-weight:800;font-size:17px;letter-spacing:.03em;text-transform:uppercase}
+  .vol-pct{font-weight:800;font-size:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .vol-row{display:flex;align-items:center;gap:10px}
+  .vol-mute{
+    width:56px;height:56px;flex:none;border-radius:50%;border:2px solid rgba(0,0,0,.06);
+    background:var(--card);font-size:24px;cursor:pointer;display:grid;place-items:center;
+    box-shadow:0 3px 0 rgba(0,0,0,.12);font-family:inherit;padding:0;
+  }
+  .vol-mute:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .vol-mute[aria-pressed="true"]{opacity:.45;filter:grayscale(.6)}
+  input#volSlider{
+    -webkit-appearance:none;appearance:none;flex:1;min-width:0;height:72px;background:transparent;cursor:pointer;margin:0;position:relative;display:block;touch-action:pan-y;
+    --volfill:40%;--vol-track:rgba(0,0,0,.13);
+  }
+  input#volSlider::-webkit-slider-runnable-track{height:22px;border-radius:999px;background:linear-gradient(90deg,var(--blue-d) var(--volfill),var(--vol-track) var(--volfill))}
+  input#volSlider::-webkit-slider-thumb{
+    -webkit-appearance:none;width:56px;height:56px;margin-top:-17px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%,#fff,var(--blue) 55%,var(--blue-d));
+    border:3px solid #fff;box-shadow:0 4px 0 #3a7fc1,0 8px 16px rgba(60,120,180,.4),inset 0 2px 5px #fff;
+  }
+  input#volSlider::-moz-range-track{height:22px;border-radius:999px;background:var(--vol-track)}
+  input#volSlider::-moz-range-progress{height:22px;border-radius:999px;background:var(--blue-d)}
+  input#volSlider::-moz-range-thumb{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff,var(--blue) 55%,var(--blue-d));border:3px solid #fff;box-shadow:0 4px 0 #3a7fc1,0 8px 16px rgba(60,120,180,.4)}
+  body.dark input#volSlider{--vol-track:rgba(255,255,255,.22)}
+  body.dark .vol-mute{border-color:rgba(255,255,255,.1);box-shadow:0 3px 0 rgba(0,0,0,.4)}
+  body.dark .volume-panel{box-shadow:0 14px 30px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,255,255,.08)}
+
+  /* Grid — wide centre cross-gap gives the avatar clear padding so it never covers the inner labels/pills */
+  .grid{position:relative;flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:24px}
+  .cell{
+    border-radius:22px;padding:8px 10px 6px;position:relative;overflow:hidden;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 0 rgba(0,0,0,.06),0 6px 14px rgba(90,50,80,.08);
+    display:flex;flex-direction:column;gap:4px;
+  }
+  .cell-pink{background:#ffe3f1}
+  .cell-blue{background:#dff1ff}
+  .cell-mint{background:#dcf7ec}
+  .cell-lav{background:#f3efff}
+  .cell-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px}
+  .label{font-weight:800;font-size:15px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  .count-pill{font-size:13px;font-weight:800;background:rgba(255,255,255,.8);color:var(--ink);padding:2px 8px;border-radius:999px;border:1px solid rgba(0,0,0,.06);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .control{flex:1;display:flex;align-items:center;justify-content:center;width:100%}
+
+  /* 1 — Big Button */
+  .big-btn-wrap{position:relative;width:76px;height:76px;display:grid;place-items:center}
+  .big-btn{
+    width:70px;height:70px;border-radius:50%;border:none;cursor:pointer;position:relative;
+    background:radial-gradient(circle at 32% 28%,#ffd6e8,var(--pink) 42%,var(--pink-d) 78%);
+    box-shadow:0 8px 0 #d6336c,0 12px 20px rgba(214,51,108,.35),inset 0 3px 6px rgba(255,255,255,.9),inset 0 -6px 10px rgba(160,0,60,.18);
+    transition:transform .06s,box-shadow .06s;
+    font-size:26px;color:#d6336c;font-family:inherit;
+  }
+  .big-btn:active{transform:translateY(6px);box-shadow:0 2px 0 #d6336c,0 4px 10px rgba(214,51,108,.3),inset 0 3px 6px rgba(255,255,255,.8)}
+  .pop-ring{position:absolute;inset:0;border-radius:50%;border:3px solid var(--pink-d);opacity:0;pointer-events:none}
+  .pop-ring.go{animation:pop .45s ease-out}
+  @keyframes pop{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.55);opacity:0}}
+
+  /* 2 — Knob */
+  .knob-wrap{position:relative;width:76px;height:76px;flex:none}
+  .knob-ticks{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -135deg, rgba(0,0,0,.14) 0deg 2deg, transparent 2deg 27deg, rgba(0,0,0,.14) 27deg 29deg, transparent 29deg 54deg, rgba(0,0,0,.14) 54deg 56deg, transparent 56deg 81deg, rgba(0,0,0,.14) 81deg 83deg, transparent 83deg 108deg, rgba(0,0,0,.14) 108deg 110deg, transparent 110deg 135deg, rgba(0,0,0,.14) 135deg 137deg, transparent 137deg 162deg, rgba(0,0,0,.14) 162deg 164deg, transparent 164deg 189deg, rgba(0,0,0,.14) 189deg 191deg, transparent 191deg 216deg, rgba(0,0,0,.14) 216deg 218deg, transparent 218deg 243deg, rgba(0,0,0,.14) 243deg 245deg, transparent 245deg 270deg, rgba(0,0,0,.22) 270deg 272deg, transparent 272deg 360deg);opacity:.7}
+  .knob{
+    position:absolute;inset:9px;border-radius:50%;border:none;cursor:grab;touch-action:none;padding:0;
+    background:radial-gradient(circle at 35% 30%,#e7f5ff,var(--blue) 45%,var(--blue-d) 85%);
+    box-shadow:0 6px 0 #3a7fc1,0 10px 18px rgba(60,120,180,.3),inset 0 3px 6px rgba(255,255,255,.95),inset 0 -6px 10px rgba(0,60,120,.15);
+  }
+  .knob:active{cursor:grabbing}
+  .knob-dot{position:absolute;left:50%;top:8px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25),inset 0 -2px 2px rgba(0,0,0,.12)}
+
+  /* 3 — Switch (vertical light switch: thumb up = ON, down = OFF.
+     A slim wall-plate behind the track gives the tall, narrow switch the
+     same visual weight as the round button/knob in the other cells, and
+     the whole control stays inside the cell's control area) */
+  .switch-plate{
+    width:84px;height:100px;border-radius:16px;flex:none;
+    background:linear-gradient(180deg,#ffffff,#eefcf5);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -3px 0 rgba(0,80,50,.10),0 5px 12px rgba(0,80,50,.12);
+    display:flex;align-items:center;justify-content:center;position:relative;
+  }
+  .switch-plate::before,.switch-plate::after{
+    content:"";position:absolute;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,#c9d8d0);
+    box-shadow:inset 0 -1px 2px rgba(0,60,40,.35),0 1px 1px rgba(255,255,255,.8);
+  }
+  .switch-plate::before{top:6px}
+  .switch-plate::after{bottom:6px}
+  .switch-track{
+    width:52px;height:84px;border-radius:999px;border:none;cursor:grab;position:relative;padding:0;touch-action:none;
+    background:linear-gradient(180deg,#c8f5e2,#8ce8c3);
+    box-shadow:inset 0 4px 10px rgba(0,80,50,.22),inset 0 -2px 0 rgba(255,255,255,.7),0 4px 10px rgba(0,0,0,.08);
+    transition:background .2s;
+  }
+  .switch-track:active{cursor:grabbing}
+  .switch-track[aria-checked="true"]{background:linear-gradient(180deg,#7be3b8,#2fbf8f)}
+  .switch-mark{
+    position:absolute;left:0;right:0;text-align:center;font-size:10px;line-height:1;
+    color:rgba(0,80,50,.5);pointer-events:none;font-weight:800;
+  }
+  .mark-up{top:8px}
+  .mark-down{bottom:8px}
+  .switch-thumb{
+    position:absolute;left:4px;top:34px;width:44px;height:44px;border-radius:50%;z-index:1;
+    background:linear-gradient(180deg,#fff,#e6fff5);
+    box-shadow:0 4px 0 #1e9e72,0 6px 12px rgba(0,0,0,.18),inset 0 2px 3px #fff;
+    display:grid;place-items:center;font-size:16px;color:#0b8754;
+    transition:top .14s cubic-bezier(.34,1.56,.64,1);
+  }
+  .switch-track[aria-checked="true"] .switch-thumb{top:5px}
+  .switch-state{font-weight:800}
+  .switch-state.on{color:var(--mint-d)}
+
+  /* 4 — Slider */
+  .slider-wrap{width:100%;max-width:168px}
+  .slider-track-visual{position:relative;height:34px;border-radius:999px;background:linear-gradient(90deg,#e5dbff,#d0bfff);box-shadow:inset 0 3px 8px rgba(80,50,160,.25),inset 0 -2px 0 rgba(255,255,255,.7)}
+  .slider-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--lav-d),#b197fc);width:50%}
+  .notches{display:flex;justify-content:space-between;padding:0 15px;margin-top:5px;font-size:13px;font-weight:800;color:var(--muted)}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:48px;background:transparent;cursor:pointer;margin-top:-41px;position:relative;z-index:2;display:block;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:34px;background:transparent}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:48px;height:48px;margin-top:-7px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%,#fff,#e5dbff 45%,#b197fc);
+    border:2px solid #fff;box-shadow:0 4px 0 #845ef7,0 8px 14px rgba(100,60,220,.35),inset 0 2px 4px #fff;
+  }
+  input[type=range]::-moz-range-thumb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff,#e5dbff 45%,#b197fc);border:2px solid #fff;box-shadow:0 4px 0 #845ef7,0 8px 14px rgba(100,60,220,.35)}
+  input[type=range]::-moz-range-track{height:34px;background:transparent}
+
+  /* ---- Centre Muse avatar ---- */
+  .avatar-wrap{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:68px;height:68px;z-index:6;pointer-events:none;
+  }
+  .avatar-bubble{
+    position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%) scale(.6);
+    background:var(--ink);color:#fff;font-size:14px;font-weight:800;line-height:1;
+    padding:7px 11px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s;
+    box-shadow:0 6px 14px rgba(0,0,0,.22);
+  }
+  .avatar-bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+  .avatar-bounce{width:68px;height:68px}
+  .avatar-bounce.bounce{animation:avBounce .5s cubic-bezier(.34,1.56,.64,1)}
+  .avatar-bounce.wiggle{animation:avWiggle .45s ease-in-out}
+  @keyframes avBounce{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-9px) scale(1.07)}65%{transform:translateY(2px) scale(.97)}100%{transform:translateY(0) scale(1)}}
+  @keyframes avWiggle{0%{transform:rotate(0)}25%{transform:rotate(-7deg)}55%{transform:rotate(6deg)}100%{transform:rotate(0)}}
+  .avatar-face{
+    width:68px;height:68px;border-radius:50%;
+    background:radial-gradient(circle at 34% 28%,#ffffff,#fff3f8 55%,#ffe3f1);
+    border:3px solid #fff;
+    box-shadow:0 6px 0 rgba(214,51,108,.28),0 9px 16px rgba(90,50,80,.25),inset 0 3px 6px #fff,inset 0 -5px 9px rgba(214,51,108,.12);
+    display:grid;place-items:center;transition:box-shadow .25s;
+  }
+  .avatar-wrap.glow .avatar-face{box-shadow:0 6px 0 rgba(11,135,84,.3),0 9px 16px rgba(11,135,84,.3),0 0 0 6px rgba(60,220,160,.35),inset 0 3px 6px #fff}
+  .avatar-face svg{width:59px;height:59px;display:block}
+  /* Face parts — one group per mood, toggled by data-mood */
+  .eyes,.mouth{display:none}
+  #avatar[data-mood="idle"] .eyes-normal,#avatar[data-mood="slide"] .eyes-normal{display:block}
+  #avatar[data-mood="pop"] .eyes-happy,#avatar[data-mood="on"] .eyes-happy{display:block}
+  #avatar[data-mood="dizzy"] .eyes-dizzy{display:block}
+  #avatar[data-mood="off"] .eyes-closed{display:block}
+  #avatar[data-mood="idle"] .mouth-smile,#avatar[data-mood="on"] .mouth-grin{display:block}
+  #avatar[data-mood="pop"] .mouth-open{display:block}
+  #avatar[data-mood="dizzy"] .mouth-wavy{display:block}
+  #avatar[data-mood="off"] .mouth-flat{display:block}
+  #avatar[data-mood="slide"] .mouth-slide{display:block}
+  .eyes-normal .eye-ball{transform-box:fill-box;transform-origin:center;animation:blink 4.8s infinite}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+
+  /* ---- Lights-out theme — the Flip switch off darkens the whole app ---- */
+  #stage,.screen,.cell,.counter,.count-pill,.toast,.avatar-bubble,.reset,.avatar-face,.switch-plate{
+    transition:background .45s ease,background-color .45s ease,color .45s ease;
+  }
+  body.dark{
+    color-scheme: dark only;
+    --device:#171021; --device-hi:#251a38; --device-lo:#0c0716;
+    --screen:#150e20; --ink:#f4edfb; --muted:#b7a6cc; --card:#2b213c;
+  }
+  body.dark .bevel{box-shadow:
+      inset 4px 4px 0 rgba(255,255,255,.07),
+      inset -6px -6px 0 rgba(0,0,0,.45),
+      inset 0 0 0 3px rgba(120,95,160,.35),
+      inset 0 10px 24px rgba(255,255,255,.04),
+      inset 0 -14px 28px rgba(0,0,0,.5)}
+  body.dark .screen{box-shadow:
+      inset 0 3px 12px rgba(0,0,0,.65),
+      inset 0 -2px 0 rgba(255,255,255,.06),
+      inset 0 0 0 2px rgba(255,255,255,.08)}
+  body.dark .cell-pink{background:#38202f}
+  body.dark .cell-blue{background:#1b2a44}
+  body.dark .cell-mint{background:#14332a}
+  body.dark .cell-lav{background:#2a2145}
+  body.dark .cell-pink .label{color:#ff8fc2!important}
+  body.dark .cell-blue .label{color:#7cc2ff!important}
+  body.dark .cell-mint .label{color:#4fe3b0!important}
+  body.dark .cell-lav .label{color:#c2a9ff!important}
+  body.dark .count-pill{background:rgba(10,6,18,.55);color:var(--ink);border-color:rgba(255,255,255,.16)}
+  body.dark .counter{background:#efe7fa;color:#2a1e3a}
+  body.dark .toast{background:#efe7fa;color:#2a1e3a}
+  body.dark .avatar-bubble{background:#efe7fa;color:#2a1e3a}
+  body.dark .toggle-btn,body.dark .reset{border-color:rgba(255,255,255,.1);box-shadow:0 3px 0 rgba(0,0,0,.4)}
+  body.dark .switch-plate{background:linear-gradient(180deg,#2e4238,#1d2c24);box-shadow:inset 0 2px 0 rgba(255,255,255,.08),inset 0 -3px 0 rgba(0,0,0,.35),0 5px 12px rgba(0,0,0,.4)}
+  body.dark .switch-plate::before,body.dark .switch-plate::after{background:radial-gradient(circle at 35% 30%,#5a7264,#31463a)}
+  body.dark .slider-track-visual{background:linear-gradient(90deg,#3a2c5c,#4a3a75)}
+  body.dark .avatar-face{background:radial-gradient(circle at 34% 28%,#57466a,#3d2f52 55%,#2c2142);
+    box-shadow:0 6px 0 rgba(0,0,0,.4),0 9px 16px rgba(0,0,0,.5),inset 0 3px 6px rgba(255,255,255,.15),inset 0 -5px 9px rgba(0,0,0,.3)}
+  body.dark #avatar [fill="#3a2e3f"]{fill:#f4edfb}
+  body.dark #avatar [stroke="#3a2e3f"]{stroke:#f4edfb}
+  body.dark .nstop0{stop-color:#251a38}
+  body.dark .nstop1{stop-color:#1a1228}
+  body.dark .nstop2{stop-color:#0c0716}
+  body.dark .notch-shadow{stroke:rgba(0,0,0,.55)}
+  body.dark .notch-line{stroke:rgba(190,160,230,.35)}
+
+  .toast{
+    position:absolute;left:50%;bottom:56px;transform:translateX(-50%) translateY(14px);opacity:0;pointer-events:none;
+    background:var(--ink);color:#fff;padding:9px 15px;border-radius:999px;font-weight:800;font-size:15px;transition:.25s;z-index:40;box-shadow:0 10px 24px rgba(0,0,0,.2);white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="screen"></div>
+
+  <!-- Frame notch: teardrop dip of the device rim around the camera.
+       Fill = frame texture, stroke = border along the same curve (guide path,
+       scaled to this app's 16px rim: y=18, depth 46, width 150, k=33). -->
+  <svg class="notch" viewBox="0 0 480 480" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="notchGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff8e7" class="nstop0"/>
+        <stop offset=".5" stop-color="#fff7e6" class="nstop1"/>
+        <stop offset="1" stop-color="#ffe8cc" class="nstop2"/>
+      </linearGradient>
+      <filter id="notchBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="2.2"/>
+      </filter>
+    </defs>
+    <!-- soft inner shadow the rim casts onto the screen below the dip -->
+    <path class="notch-shadow" d="M165 18 C198 18 194.7 64 240 64 C285.3 64 282 18 315 18"
+          fill="none" stroke="rgba(70,40,60,.22)" stroke-width="5" filter="url(#notchBlur)"/>
+    <!-- teardrop fill in the frame's cream texture -->
+    <path d="M165 0 L165 18 C198 18 194.7 64 240 64 C285.3 64 282 18 315 18 L315 0 Z"
+          fill="url(#notchGrad)"/>
+    <!-- border stroked along the dip, running into the screen's top edge line -->
+    <path class="notch-line" d="M145 18 L165 18 C198 18 194.7 64 240 64 C285.3 64 282 18 315 18 L335 18"
+          fill="none" stroke="rgba(160,90,20,.30)" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+
+  <main class="content" aria-label="Fidget toy">
+    <div class="topbar">
+      <div class="counter" aria-live="polite"><span>FIDGETS</span><b id="totalCount">0</b></div>
+      <div class="toggles">
+        <button class="toggle-btn" id="soundBtn" aria-haspopup="true" aria-expanded="false" aria-controls="volumePanel" aria-label="Volume controls" title="Volume">🔊</button>
+        <button class="toggle-btn" id="hapticBtn" aria-pressed="true" aria-label="Toggle vibration" title="Vibration">📳</button>
+        <button class="reset" id="resetBtn">Reset</button>
+      </div>
+    </div>
+
+    <!-- Volume panel — toggled by the speaker icon; slider sets the level,
+         the round button mutes/unmutes (unmute restores the last level) -->
+    <div class="volume-panel" id="volumePanel" hidden role="group" aria-label="Volume controls">
+      <div class="vol-head">
+        <span class="vol-label">Volume</span>
+        <span class="vol-pct" id="volPct">40%</span>
+      </div>
+      <div class="vol-row">
+        <button class="vol-mute" id="muteBtn" aria-pressed="false" aria-label="Mute" title="Mute">🔊</button>
+        <input type="range" id="volSlider" min="0" max="100" step="1" value="40" aria-label="Volume level">
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- 1 Button -->
+      <section class="cell cell-pink" aria-label="Pop button">
+        <div class="cell-head">
+          <div class="label" style="color:#c2255c">Pop</div>
+          <span class="count-pill"><span id="btnCount">0</span> pops</span>
+        </div>
+        <div class="control">
+          <div class="big-btn-wrap">
+            <div class="pop-ring" id="popRing"></div>
+            <button class="big-btn" id="bigBtn" aria-label="Pop button">●</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 Knob -->
+      <section class="cell cell-blue" aria-label="Twist knob">
+        <div class="cell-head">
+          <div class="label" style="color:#1971c2">Twist</div>
+          <span class="count-pill"><span id="knobVal">0°</span> · <span id="knobCount">0</span></span>
+        </div>
+        <div class="control">
+          <div class="knob-wrap">
+            <div class="knob-ticks"></div>
+            <button class="knob" id="knob" aria-label="Twist knob, drag to rotate"><span class="knob-dot"></span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 Switch -->
+      <section class="cell cell-mint" aria-label="Flip switch">
+        <div class="cell-head">
+          <div class="label" style="color:#0b8754">Flip</div>
+          <span class="count-pill"><span class="switch-state on" id="switchState">ON</span> · <span id="switchCount">0</span></span>
+        </div>
+        <div class="control">
+          <div class="switch-plate">
+            <button class="switch-track" id="switchBtn" role="switch" aria-checked="true" aria-label="Flip switch — tap to toggle, swipe up for on, swipe down for off. Also turns the app lights on and off">
+              <span class="switch-mark mark-up" aria-hidden="true">▲</span>
+              <span class="switch-mark mark-down" aria-hidden="true">▼</span>
+              <span class="switch-thumb" id="switchThumb">●</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Slider -->
+      <section class="cell cell-lav" aria-label="Slide slider">
+        <div class="cell-head">
+          <div class="label" style="color:#7048c9">Slide</div>
+          <span class="count-pill">Lv <span id="sliderVal">3</span> · <span id="sliderCount">0</span></span>
+        </div>
+        <div class="control">
+          <div class="slider-wrap">
+            <div class="slider-track-visual"><div class="slider-fill" id="sliderFill"></div></div>
+            <input type="range" id="slider" min="1" max="5" step="1" value="3" aria-label="Slider, levels 1 to 5">
+            <div class="notches"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Centre Muse avatar — reacts to every control, never blocks them -->
+      <div class="avatar-wrap" id="avatarWrap" aria-hidden="true">
+        <div class="avatar-bubble" id="avatarBubble">Pop!</div>
+        <div class="avatar-bounce" id="avatarBounce">
+          <div id="avatarTilt">
+            <div class="avatar-face">
+              <svg id="avatar" data-mood="idle" viewBox="0 0 100 100" role="img" aria-label="Muse avatar">
+                <!-- spark -->
+                <path d="M50 4 L53.5 13.5 L63 17 L53.5 20.5 L50 30 L46.5 20.5 L37 17 L46.5 13.5 Z" fill="#f2b705"/>
+                <!-- ears -->
+                <circle cx="17" cy="58" r="7" fill="#ffd6e8"/>
+                <circle cx="83" cy="58" r="7" fill="#ffd6e8"/>
+                <!-- cheeks -->
+                <ellipse cx="30" cy="66" rx="7" ry="4.5" fill="#ffb3d9" opacity=".85"/>
+                <ellipse cx="70" cy="66" rx="7" ry="4.5" fill="#ffb3d9" opacity=".85"/>
+                <!-- eyes: normal -->
+                <g class="eyes eyes-normal" fill="#3a2e3f">
+                  <circle class="eye-ball" cx="38" cy="54" r="4.6"/>
+                  <circle class="eye-ball" cx="62" cy="54" r="4.6"/>
+                  <circle cx="39.6" cy="52.4" r="1.5" fill="#fff"/>
+                  <circle cx="63.6" cy="52.4" r="1.5" fill="#fff"/>
+                </g>
+                <!-- eyes: happy arcs -->
+                <g class="eyes eyes-happy" fill="none" stroke="#3a2e3f" stroke-width="3.6" stroke-linecap="round">
+                  <path d="M31 56 Q38 47 45 56"/>
+                  <path d="M55 56 Q62 47 69 56"/>
+                </g>
+                <!-- eyes: dizzy X -->
+                <g class="eyes eyes-dizzy" fill="none" stroke="#3a2e3f" stroke-width="3.4" stroke-linecap="round">
+                  <path d="M33 49 L43 59 M43 49 L33 59"/>
+                  <path d="M57 49 L67 59 M67 49 L57 59"/>
+                </g>
+                <!-- eyes: closed / sleepy -->
+                <g class="eyes eyes-closed" fill="none" stroke="#3a2e3f" stroke-width="3.4" stroke-linecap="round">
+                  <path d="M31 54 Q38 59 45 54"/>
+                  <path d="M55 54 Q62 59 69 54"/>
+                </g>
+                <!-- mouths -->
+                <path class="mouth mouth-smile" d="M41 66 Q50 74 59 66" fill="none" stroke="#3a2e3f" stroke-width="3.4" stroke-linecap="round"/>
+                <path class="mouth mouth-grin" d="M38 64 Q50 78 62 64 Q50 70 38 64 Z" fill="#3a2e3f"/>
+                <ellipse class="mouth mouth-open" cx="50" cy="69" rx="6" ry="7.5" fill="#3a2e3f"/>
+                <path class="mouth mouth-wavy" d="M39 69 Q44 64 50 69 Q56 74 61 69" fill="none" stroke="#3a2e3f" stroke-width="3.4" stroke-linecap="round"/>
+                <path class="mouth mouth-flat" d="M44 69 L56 69" fill="none" stroke="#3a2e3f" stroke-width="3.4" stroke-linecap="round"/>
+                <ellipse class="mouth mouth-slide" id="mouthSlide" cx="50" cy="68" rx="9" ry="4" fill="#3a2e3f"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Exit to the Games launcher — left notch strip, centred, clear of the camera zone -->
+  <a class="exit-btn" id="exitBtn" href="../apps/" aria-label="Quit to Games launcher"><span class="x" aria-hidden="true">✕</span>EXIT</a>
+
+  <div class="bevel"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function(){
+  // ---- Charm stage fit (per guide) ----
+  var stage=document.getElementById('stage');
+  function fit(){ var s=Math.min(innerWidth,innerHeight)/480; stage.style.transform='translate(-50%,-50%) scale('+s+')'; }
+  addEventListener('resize',fit); fit();
+  document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+
+  var total=0, counts={btn:0, knob:0, sw:0, slider:0};
+  var hapticOn=true;
+  var audioCtx=null, masterGain=null;
+  // All sound routes through one master GainNode — Web Audio does not follow
+  // the Charm's system volume, so the in-app volume slider drives this gain.
+  // Starts at 0.4; the mute button silences it and restores the last level.
+  var volume=0.4, muted=false, lastVolume=0.4;
+  function effectiveVolume(){ return muted?0:volume; }
+
+  var totalEl=document.getElementById('totalCount');
+  function bump(key, elId){
+    counts[key]++; total++;
+    totalEl.textContent=total;
+    var el=document.getElementById(elId); if(el) el.textContent=counts[key];
+  }
+  function buzz(pattern){
+    if(!hapticOn) return;
+    if(navigator.vibrate){ try{ navigator.vibrate(pattern); }catch(e){} }
+  }
+  function ctx(){
+    if(!audioCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(AC){
+        audioCtx=new AC();
+        masterGain=audioCtx.createGain();
+        masterGain.gain.value=effectiveVolume();
+        masterGain.connect(audioCtx.destination);
+      }
+    }
+    if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function outDest(ac){ return masterGain || ac.destination; }
+  function tone(freq, freqEnd, dur, type, vol, when){
+    if(effectiveVolume()<=0) return; var ac=ctx(); if(!ac) return;
+    var t=ac.currentTime+(when||0);
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+    if(freqEnd) o.frequency.exponentialRampToValueAtTime(Math.max(30,freqEnd), t+dur);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol||0.22, t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(outDest(ac)); o.start(t); o.stop(t+dur+0.05);
+  }
+  function noiseBurst(dur, vol, freq){
+    if(effectiveVolume()<=0) return; var ac=ctx(); if(!ac) return;
+    var len=Math.max(1, Math.floor(ac.sampleRate*dur));
+    var buf=ac.createBuffer(1,len,ac.sampleRate); var d=buf.getChannelData(0);
+    for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+    var src=ac.createBufferSource(); src.buffer=buf;
+    var f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||1800; f.Q.value=0.9;
+    var g=ac.createGain(); g.gain.value=vol||0.25;
+    src.connect(f); f.connect(g); g.connect(outDest(ac)); src.start();
+  }
+  function sndPop(){ tone(520,140,0.14,'sine',0.32); noiseBurst(0.05,0.12,900); }
+  function sndTick(){ tone(1400,900,0.035,'square',0.10); noiseBurst(0.02,0.10,2600); }
+  function sndClack(on){ tone(on?340:260, on?180:140, 0.07,'square',0.16); noiseBurst(0.06,0.28,1200); tone(on?660:520,null,0.06,'sine',0.12,0.03); }
+  function sndSlide(v){ tone(300+v*90, 260+v*90, 0.07,'triangle',0.20); noiseBurst(0.03,0.12,2000); }
+
+  var toastEl=document.getElementById('toast'), toastTimer=null;
+  function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },1600); }
+
+  // ---- Muse avatar reactions ----
+  var avatar=document.getElementById('avatar'),
+      avatarWrap=document.getElementById('avatarWrap'),
+      avatarBounce=document.getElementById('avatarBounce'),
+      avatarTilt=document.getElementById('avatarTilt'),
+      bubble=document.getElementById('avatarBubble'),
+      mouthSlide=document.getElementById('mouthSlide'),
+      moodTimer=null, bubbleTimer=null;
+  function react(mood, word, anim, holdMs){
+    avatar.setAttribute('data-mood', mood);
+    avatarWrap.classList.toggle('glow', mood==='on');
+    if(word){
+      bubble.textContent=word; bubble.classList.add('show');
+      clearTimeout(bubbleTimer); bubbleTimer=setTimeout(function(){ bubble.classList.remove('show'); }, holdMs||950);
+    }
+    if(anim){
+      avatarBounce.classList.remove('bounce','wiggle'); void avatarBounce.offsetWidth; avatarBounce.classList.add(anim);
+    }
+    clearTimeout(moodTimer);
+    moodTimer=setTimeout(function(){
+      avatar.setAttribute('data-mood','idle'); avatarWrap.classList.remove('glow');
+      avatarTilt.style.transform='';
+    }, holdMs||950);
+  }
+
+  // Toggles — the speaker icon opens the volume panel (slider + mute)
+  var soundBtn=document.getElementById('soundBtn'), hapticBtn=document.getElementById('hapticBtn');
+  var volPanel=document.getElementById('volumePanel'), volSlider=document.getElementById('volSlider'),
+      volPct=document.getElementById('volPct'), muteBtn=document.getElementById('muteBtn');
+  function renderVolume(){
+    var isMuted=muted||volume<=0;
+    volPct.textContent=isMuted?'Muted':Math.round(volume*100)+'%';
+    volSlider.value=String(Math.round(volume*100));
+    volSlider.style.setProperty('--volfill', Math.round(volume*100)+'%');
+    var icon=isMuted?'🔇':(volume<0.5?'🔉':'🔊');
+    soundBtn.textContent=icon; muteBtn.textContent=icon;
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
+    muteBtn.setAttribute('aria-label', isMuted?'Unmute':'Mute');
+    if(masterGain&&audioCtx) masterGain.gain.setTargetAtTime(effectiveVolume(), audioCtx.currentTime, 0.01);
+  }
+  function setPanel(open){
+    volPanel.hidden=!open;
+    soundBtn.setAttribute('aria-expanded', String(open));
+    if(open){ ctx(); renderVolume(); }
+  }
+  soundBtn.addEventListener('click', function(){ setPanel(volPanel.hidden); });
+  // Tapping anywhere outside the panel (or the speaker icon) closes it
+  document.addEventListener('pointerdown', function(e){
+    if(volPanel.hidden) return;
+    if(volPanel.contains(e.target)||soundBtn.contains(e.target)) return;
+    setPanel(false);
+  });
+  volSlider.addEventListener('input', function(){
+    volume=parseInt(volSlider.value,10)/100;
+    if(volume>0){ muted=false; lastVolume=volume; }
+    renderVolume();
+  });
+  volSlider.addEventListener('change', function(){ if(effectiveVolume()>0) sndTick(); });
+  muteBtn.addEventListener('click', function(){
+    if(muted||volume<=0){
+      muted=false; if(volume<=0) volume=lastVolume||0.4;
+      renderVolume(); sndTick(); toast('Sound on');
+    } else {
+      lastVolume=volume; muted=true;
+      renderVolume(); toast('Muted');
+    }
+  });
+  renderVolume();
+  hapticBtn.addEventListener('click', function(){
+    hapticOn=!hapticOn; hapticBtn.setAttribute('aria-pressed', String(hapticOn)); hapticBtn.textContent=hapticOn?'📳':'🚫';
+    if(hapticOn) buzz(30); toast(hapticOn?'Vibration on':'Vibration off');
+  });
+
+  // Exit pill — one short guarded tick on tap, same rules as every other
+  // Fidget control (respects the vibration toggle), then the link navigates.
+  document.getElementById('exitBtn').addEventListener('click', function(){ buzz(12); });
+
+  // 1 Big button
+  var ring=document.getElementById('popRing');
+  document.getElementById('bigBtn').addEventListener('click', function(){
+    bump('btn','btnCount'); sndPop(); buzz(18);
+    ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
+    react('pop','Pop!','bounce',850);
+    if(counts.btn===25) toast('25 pops!'); if(counts.btn===50) toast('50 pops — pro fidgeter!');
+  });
+
+  // 2 Knob — drag to rotate
+  var knob=document.getElementById('knob'), knobVal=document.getElementById('knobVal');
+  var angle=0, lastPointerAngle=null, lastTickSector=null, dragging=false;
+  function pointerAngle(e){
+    var r=knob.getBoundingClientRect(); var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    return Math.atan2(e.clientY-cy, e.clientX-cx)*180/Math.PI;
+  }
+  function renderKnob(){ knob.style.transform='rotate('+angle+'deg)'; var disp=((Math.round(angle)%360)+360)%360; knobVal.textContent=disp+'°'; }
+  function knobReact(){
+    // Avatar goes dizzy and leans with the spin
+    avatarTilt.style.transform='rotate('+(((angle%60)+60)%60-30)*0.5+'deg)';
+    react('dizzy','Wheee!','wiggle',1100);
+  }
+  knob.addEventListener('pointerdown', function(e){ dragging=true; lastPointerAngle=pointerAngle(e); try{ knob.setPointerCapture(e.pointerId); }catch(err){} ctx(); });
+  knob.addEventListener('pointermove', function(e){
+    if(!dragging) return; var a=pointerAngle(e); var delta=a-lastPointerAngle;
+    if(delta>180) delta-=360; if(delta<-180) delta+=360; lastPointerAngle=a; angle+=delta; renderKnob();
+    var sector=Math.floor(angle/30);
+    if(sector!==lastTickSector){ lastTickSector=sector; bump('knob','knobCount'); sndTick(); buzz(8); knobReact(); }
+  });
+  function endKnob(){ dragging=false; }
+  knob.addEventListener('pointerup', endKnob); knob.addEventListener('pointercancel', endKnob);
+  knob.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight'||e.key==='ArrowUp'){ angle+=30; renderKnob(); bump('knob','knobCount'); sndTick(); buzz(8); knobReact(); e.preventDefault(); }
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown'){ angle-=30; renderKnob(); bump('knob','knobCount'); sndTick(); buzz(8); knobReact(); e.preventDefault(); }
+  });
+  renderKnob();
+
+  // 3 Switch — vertical light switch: thumb up = ON, down = OFF.
+  // Tap toggles; swipe up turns it on, swipe down turns it off.
+  // Starts ON in light mode; flipping it off turns the whole app's
+  // lights out (dark theme), flipping it back on restores light mode.
+  var sw=document.getElementById('switchBtn'), swState=document.getElementById('switchState'), swThumb=document.getElementById('switchThumb');
+  var isOn=true;
+  var schemeMeta=document.querySelector('meta[name="color-scheme"]');
+  function applyTheme(){
+    document.body.classList.toggle('dark', !isOn);
+    if(schemeMeta) schemeMeta.setAttribute('content', isOn?'light only':'dark only');
+  }
+  applyTheme();
+  function setSwitch(newOn){
+    if(newOn===isOn) return; // swipe toward the state it's already in: no-op
+    isOn=newOn; sw.setAttribute('aria-checked', String(isOn));
+    swState.textContent=isOn?'ON':'OFF'; swState.classList.toggle('on', isOn); swThumb.textContent=isOn?'●':'○';
+    applyTheme();
+    bump('sw','switchCount'); sndClack(isOn); buzz([22,30,22]);
+    if(isOn) react('on','On!','bounce',1200); else react('off','Off…',null,1200);
+  }
+  // Tap = click (also covers keyboard Enter/Space on the button).
+  // Pointer swipes are handled below and suppress the click they trigger.
+  var suppressClick=false;
+  sw.addEventListener('click', function(){
+    if(suppressClick){ suppressClick=false; return; }
+    setSwitch(!isOn);
+  });
+  // Swipe / drag: the thumb follows the finger, then settles up (on)
+  // or down (off). A short, nearly still press falls through as a tap.
+  var swStartY=null, swBaseTop=5, swDragged=false;
+  var SW_TOP_ON=5, SW_TOP_OFF=34;
+  sw.addEventListener('pointerdown', function(e){
+    swStartY=e.clientY; swDragged=false;
+    swBaseTop=isOn?SW_TOP_ON:SW_TOP_OFF;
+    try{ sw.setPointerCapture(e.pointerId); }catch(err){}
+    ctx();
+  });
+  sw.addEventListener('pointermove', function(e){
+    if(swStartY===null) return;
+    var dy=e.clientY-swStartY;
+    if(Math.abs(dy)>4) swDragged=true;
+    if(swDragged){
+      var top=swBaseTop+dy;
+      if(top<SW_TOP_ON) top=SW_TOP_ON; if(top>SW_TOP_OFF) top=SW_TOP_OFF;
+      swThumb.style.transition='none'; swThumb.style.top=top+'px';
+    }
+  });
+  function endSwipe(e){
+    if(swStartY===null) return;
+    var dy=(e.clientY!==undefined?e.clientY:swStartY)-swStartY;
+    swStartY=null;
+    swThumb.style.transition=''; swThumb.style.top='';
+    if(swDragged){
+      suppressClick=true;
+      setTimeout(function(){ suppressClick=false; },350);
+      if(dy<=-10) setSwitch(true);
+      else if(dy>=10) setSwitch(false);
+      // smaller drag: snap back to the current state, no change
+    }
+  }
+  sw.addEventListener('pointerup', endSwipe);
+  sw.addEventListener('pointercancel', function(){
+    swStartY=null; swThumb.style.transition=''; swThumb.style.top='';
+  });
+
+  // 4 Slider
+  var slider=document.getElementById('slider'), sliderFill=document.getElementById('sliderFill'), sliderVal=document.getElementById('sliderVal');
+  var lastSliderVal=parseInt(slider.value,10);
+  function renderSlider(){ var v=parseInt(slider.value,10); sliderVal.textContent=v; sliderFill.style.width=((v-1)/4*100)+'%'; if(sliderFill.style.width==='0%') sliderFill.style.width='8%'; }
+  slider.addEventListener('input', function(){
+    var v=parseInt(slider.value,10); renderSlider();
+    if(v!==lastSliderVal){
+      lastSliderVal=v; bump('slider','sliderCount'); sndSlide(v); buzz(12);
+      mouthSlide.setAttribute('rx', String(3+v*2.2));
+      react('slide','Level '+v+'!', v>=4?'bounce':'wiggle', 900);
+    }
+  });
+  renderSlider();
+
+  // Reset
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    total=0; counts={btn:0,knob:0,sw:0,slider:0};
+    totalEl.textContent='0';
+    ['btnCount','knobCount','switchCount','sliderCount'].forEach(function(id){ document.getElementById(id).textContent='0'; });
+    angle=0; renderKnob(); lastTickSector=null;
+    if(!isOn){ isOn=true; sw.setAttribute('aria-checked','true'); swState.textContent='ON'; swState.classList.add('on'); swThumb.textContent='●'; }
+    applyTheme();
+    slider.value='3'; lastSliderVal=3; renderSlider();
+    avatar.setAttribute('data-mood','idle'); avatarWrap.classList.remove('glow'); avatarTilt.style.transform='';
+    sndTick(); buzz(20); toast('Counters reset');
+  });
+
+  // Wake audio on first interaction anywhere (Charm first-touch unlock)
+  document.addEventListener('pointerdown', function(){ ctx(); }, {once:true});
+})();
+</script>
+</body>
+</html>

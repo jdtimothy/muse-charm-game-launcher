@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark only">
+<link rel="icon" href="data:,">
+<title>Dice Roller</title>
+<style>
+:root{color-scheme:dark only; --felt:#14532d; --felt-deep:#0a2e1a; --felt-light:#1d6b3a; --gold:#f5c542; --cream:#fff8e6; --ink:#0b1f13}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:Georgia, "Times New Roman", serif}
+#stage{position:fixed;left:50%;top:50%;width:480px;height:480px;overflow:hidden;background:#0a2e1a}
+/* FELT */
+.felt{position:absolute;inset:0;background:
+  radial-gradient(ellipse 420px 380px at 50% 42%, #206b3e 0%, #175c32 38%, #114627 62%, #0a2e1a 100%);
+}
+.felt::before{content:"";position:absolute;inset:0;opacity:.5;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");mix-blend-mode:overlay}
+.felt::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,.55) 100%);box-shadow:inset 0 0 80px rgba(0,0,0,.65)}
+.felt-ring{position:absolute;left:50%;top:47%;width:352px;height:262px;transform:translate(-50%,-50%);border:2px solid rgba(245,197,66,.22);border-radius:50%;pointer-events:none}
+.felt-ring2{position:absolute;left:50%;top:47%;width:332px;height:244px;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.07);border-radius:50%;pointer-events:none}
+
+/* CHROME beside notch */
+.chrome{position:absolute;top:0;height:86px;display:flex;align-items:center;pointer-events:none;font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-weight:800;letter-spacing:.14em;font-size:13px;line-height:1;color:rgba(255,248,230,.85);text-transform:uppercase;z-index:5}
+.chrome-left{right:286px;text-align:right;left:18px;justify-content:flex-end}
+/* QUIT — red exit pill in the RIGHT notch strip; launches the Games launcher.
+   Centre is the EXACT mirror of Fidget's verified-good exit pill
+   (86x38 at top:24px, left:88px, centre ~(131,43) in its LEFT notch
+   space) — then shrunk 25% per Joshua's follow-up (Fidget itself does
+   NOT shrink): 64x28, top:29px, right:99px — box x 317-381, y 29-57,
+   centre held at exactly (349,43) = 480-131.
+   In-bounds check: farthest box corner (381,29) is ~124px from the
+   hardware corner-arc centre (336,144), ~20px inside its 144px radius
+   (the pill's own rounding pulls its real corners further in) — fully
+   on screen, clear of the camera keep-clear zone (x 176-304), and its
+   bottom (y=57) stops 13px clear of the Enable Shake button (top y=70). */
+#quitBtn{position:absolute;top:29px;right:99px;height:28px;width:64px;padding:0 4px;border-radius:999px;background:linear-gradient(180deg,#e03325,#b01e14);color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-weight:900;display:flex;align-items:center;justify-content:center;gap:3px;text-decoration:none;z-index:6;border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);white-space:nowrap}
+#quitBtn:active{background:#8f150d}
+#quitBtn .qx{font-size:12px;line-height:1;font-weight:900}
+#quitBtn .qt{font-size:11px;letter-spacing:.05em}
+.dot{width:9px;height:9px;border-radius:50%;background:#8a9a8e;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
+.dot.live{background:#7CFC9A;box-shadow:0 0 10px #7CFC9A}
+
+/* START SENSORS */
+#startBtn{position:absolute;left:56px;right:56px;top:70px;height:54px;z-index:30;border-radius:999px;border:2px solid #f5c542;background:#f5c542;color:#122b18;font-family:system-ui,sans-serif;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;padding:0 14px}
+#startBtn small{font-weight:700;font-size:13px;opacity:.75}
+#stage.sensors-live #startBtn{opacity:0;visibility:hidden;pointer-events:none}
+#hint{position:absolute;left:56px;right:56px;top:70px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
+#stage.sensors-live #hint{opacity:1}
+#hint b{font-size:22px;letter-spacing:.06em;color:var(--cream);font-weight:700}
+#hint span{font-family:system-ui,sans-serif;font-size:13px;color:rgba(255,248,230,.75);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+
+/* DICE AREA — real CSS 3D cubes */
+#diceArea{position:absolute;left:48px;right:48px;top:132px;height:182px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:26px;z-index:3;align-content:center}
+#diceArea[data-count="1"]{gap:0}
+#diceArea[data-count="4"]{left:104px;right:104px;gap:20px}
+#diceArea[data-count="5"],#diceArea[data-count="6"]{left:92px;right:92px;gap:16px}
+.die3d{--s:102px;width:var(--s);height:var(--s);flex:none;position:relative;cursor:pointer;perspective:700px}
+.die3d.solo{--s:120px}
+.die3d.small{--s:92px}
+.die3d.tiny{--s:80px}
+.die3d.mini{--s:70px}
+.die3d::before{content:"";position:absolute;left:6%;right:6%;bottom:-14px;height:18px;background:radial-gradient(ellipse at center, rgba(0,0,0,.55), transparent 70%);border-radius:50%}
+.die3d.bouncing{animation:bounce .78s cubic-bezier(.25,.8,.3,1) both}
+@keyframes bounce{0%{transform:translateY(0)}22%{transform:translateY(-20px)}48%{transform:translateY(3px)}68%{transform:translateY(-9px)}100%{transform:translateY(0)}}
+.tilt{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(-15deg) rotateY(24deg)}
+.cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .78s cubic-bezier(.18,.84,.28,1)}
+.face{position:absolute;inset:0;border-radius:17%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:15%;box-shadow:inset 0 0 0 2px rgba(120,90,40,.18), inset 0 3px 6px rgba(255,255,255,.75), inset 0 -8px 14px rgba(90,70,30,.22);backface-visibility:hidden}
+.face.f1{background:linear-gradient(145deg,#ffffff 0%,#f6efdd 55%,#e2d5b4 100%)}
+.face.f6{background:linear-gradient(145deg,#e9e0c8 0%,#d9cba6 60%,#c4b28a 100%)}
+.face.f2{background:linear-gradient(145deg,#f3ecd9 0%,#e6dabb 60%,#d3c096 100%)}
+.face.f5{background:linear-gradient(145deg,#ddd2b2 0%,#cbbc92 60%,#b3a075 100%)}
+.face.f3{background:linear-gradient(145deg,#ffffff 0%,#faf3e2 55%,#eadfc2 100%)}
+.face.f4{background:linear-gradient(145deg,#e2d7ba 0%,#cfc09a 60%,#b7a37c 100%)}
+.face.front{transform:rotateY(0deg) translateZ(calc(var(--s)/2))}
+.face.back{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.face.right{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
+.face.left{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.face.top{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
+.face.bottom{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.pip{width:100%;aspect-ratio:1;border-radius:50%;align-self:center;justify-self:center;max-width:21px;max-height:21px;background:transparent}
+.mini .pip{max-width:15px;max-height:15px}.tiny .pip{max-width:17px;max-height:17px}.small .pip{max-width:19px;max-height:19px}
+.pip.on{background:radial-gradient(circle at 35% 30%, #4a4a4a, #060606 72%);box-shadow:inset 0 2px 3px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.35)}
+.face.f1 .pip.on{background:radial-gradient(circle at 35% 30%, #ff8a8a, #b30d1e 72%)}
+
+/* TOTAL */
+#totalRow{position:absolute;left:48px;right:48px;top:322px;height:48px;display:flex;align-items:center;justify-content:center;gap:12px;z-index:3}
+#totalLabel{font-family:system-ui,sans-serif;font-size:13px;font-weight:900;letter-spacing:.18em;color:rgba(255,248,230,.75)}
+#totalVal{font-family:system-ui,sans-serif;font-size:42px;line-height:1;font-weight:900;color:#fff;text-shadow:0 3px 12px rgba(0,0,0,.5);font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
+#totalVal.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+#breakdown{font-family:system-ui,sans-serif;font-size:15px;color:rgba(255,248,230,.85);font-variant-numeric:tabular-nums}
+
+/* CONTROLS */
+#controls{position:absolute;left:56px;right:56px;bottom:44px;z-index:5;display:flex;justify-content:center}
+#settingsBtn{height:52px;min-width:220px;padding:0 22px;border-radius:999px;border:2px solid rgba(255,255,255,.38);background:rgba(0,0,0,.42);color:var(--cream);font-family:system-ui,sans-serif;font-size:17px;font-weight:800;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#settingsBtn:active{background:rgba(255,255,255,.18)}
+#settingsBtn .gear{font-size:20px;line-height:1}
+#settingsBtn .chev{opacity:.7;font-size:13px}
+/* SETTINGS SHEET */
+#settingsSheet{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(3,18,9,.72)}
+#settingsSheet.open{display:flex}
+.sheetCard{width:352px;background:#0e3520;border:2px solid rgba(245,197,66,.45);border-radius:24px;padding:20px 18px 18px;box-shadow:0 18px 40px rgba(0,0,0,.6);text-align:center}
+.sheetCard h2{margin:0;color:#fff;font-family:system-ui,sans-serif;font-size:22px;font-weight:900}
+.sheetCard p{margin:6px 0 14px;color:rgba(255,248,230,.78);font-family:system-ui,sans-serif;font-size:14px;line-height:1.35}
+.numGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.numBtn{height:62px;border-radius:16px;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-family:system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px}
+.numBtn b{font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
+.numBtn span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.numBtn.selected{background:#f5c542;border-color:#ffe38a;color:#231a00;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.numBtn:active{transform:scale(.97)}
+#doneBtn{margin-top:14px;width:100%;height:52px;border-radius:999px;border:none;background:#fff;color:#0e3520;font-family:system-ui,sans-serif;font-size:17px;font-weight:900;cursor:pointer}
+#doneBtn:active{transform:scale(.98)}
+.shakeHint{position:absolute;left:0;right:0;bottom:22px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:system-ui,sans-serif;font-size:13px;color:rgba(255,248,230,.55);letter-spacing:.04em;z-index:2}
+#liveText{font-weight:700;color:rgba(255,248,230,.85)}
+@media (prefers-reduced-motion: reduce){.cube{transition-duration:.15s}.die3d.bouncing{animation-duration:.15s}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="felt"></div>
+  <div class="felt-ring"></div><div class="felt-ring2"></div>
+
+  <div class="chrome chrome-left">Dice Roller</div>
+  <a id="quitBtn" href="../apps/" aria-label="Quit to Games launcher"><span class="qx" aria-hidden="true">✕</span><span class="qt">QUIT</span></a>
+
+  <button id="startBtn" type="button">🎲 Enable Shake <small>tap to start</small></button>
+  <div id="hint"><b>Shake to roll</b><span>or tap the dice</span></div>
+
+  <div id="diceArea" aria-live="polite"></div>
+
+  <div id="totalRow">
+    <span id="totalLabel">TOTAL</span>
+    <span id="totalVal">—</span>
+    <span id="breakdown"></span>
+  </div>
+
+  <div id="controls">
+    <button id="settingsBtn" type="button" aria-haspopup="dialog" aria-controls="settingsSheet"><span class="gear" aria-hidden="true">⚙</span><span id="settingsLabel">2 Dice</span><span class="chev" aria-hidden="true">▾ Settings</span></button>
+  </div>
+  <div class="shakeHint"><span class="dot" id="liveDot"></span><span id="liveText">Tap to wake</span><span aria-hidden="true">•</span><span>Shake the Charm • Tap a die to roll</span></div>
+
+  <div id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="sheetCard">
+      <h2 id="settingsTitle">How many dice?</h2>
+      <p>Pick 1 to 6 dice. Two is the classic pair — it stays the default.</p>
+      <div class="numGrid" id="numGrid" role="radiogroup" aria-label="Number of dice">
+        <button class="numBtn" type="button" data-n="1" role="radio"><b>1</b><span>Die</span></button>
+        <button class="numBtn" type="button" data-n="2" role="radio"><b>2</b><span>Dice</span></button>
+        <button class="numBtn" type="button" data-n="3" role="radio"><b>3</b><span>Dice</span></button>
+        <button class="numBtn" type="button" data-n="4" role="radio"><b>4</b><span>Dice</span></button>
+        <button class="numBtn" type="button" data-n="5" role="radio"><b>5</b><span>Dice</span></button>
+        <button class="numBtn" type="button" data-n="6" role="radio"><b>6</b><span>Dice</span></button>
+      </div>
+      <button id="doneBtn" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var stage=document.getElementById('stage');
+function fit(){var s=Math.min(innerWidth,innerHeight)/480;stage.style.transform='translate(-50%,-50%) scale('+s+')';}
+addEventListener('resize',fit);fit();
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+
+/* ---------- Audio (master gain 0.45) ---------- */
+var ac=null,master=null;
+function ensureAudio(){
+  try{
+    if(!ac){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; ac=new AC(); master=ac.createGain(); master.gain.value=0.45; master.connect(ac.destination); }
+    if(ac.state==='suspended') ac.resume();
+  }catch(e){}
+}
+function clack(delay,vol){
+  if(!ac||!master) return;
+  try{
+    var t=ac.currentTime+delay;
+    var dur=0.07, buf=ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate), d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*(1-i/d.length); }
+    var src=ac.createBufferSource(); src.buffer=buf;
+    var f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1800+Math.random()*1200; f.Q.value=1.2;
+    var g=ac.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    var o=ac.createOscillator(); o.type='sine'; o.frequency.value=220+Math.random()*80;
+    var og=ac.createGain(); og.gain.setValueAtTime(vol*0.35,t); og.gain.exponentialRampToValueAtTime(0.001,t+0.05);
+    o.connect(og); og.connect(master); o.start(t); o.stop(t+0.06);
+  }catch(e){}
+}
+function buzz(p){ if(navigator.vibrate){ try{navigator.vibrate(p);}catch(e){} } }
+
+/* ---------- Dice ---------- */
+var PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+var count=2, values=[3,4], rolling=false;
+var diceArea=document.getElementById('diceArea');
+var totalVal=document.getElementById('totalVal');
+var breakdown=document.getElementById('breakdown');
+var settingsLabel=document.getElementById('settingsLabel');
+var settingsSheet=document.getElementById('settingsSheet');
+
+function dieSizeClass(){
+  if(count===1) return 'solo';
+  if(count===2) return '';
+  if(count===3) return 'small';
+  if(count===4) return 'tiny';
+  return 'mini';
+}
+/* Cube faces: front=1, right=2, top=3, bottom=4, left=5, back=6 (opposites sum to 7) */
+var FACES=[['front',1],['back',6],['right',2],['left',5],['top',3],['bottom',4]];
+var TARGET={1:[0,0],6:[0,180],2:[0,-90],5:[0,90],3:[-90,0],4:[90,0]};
+var diceRefs=[]; // {cube, rx, ry}
+function buildFace(cls,val){
+  var f=document.createElement('div');
+  f.className='face '+cls+' f'+val;
+  var on=PIPS[val];
+  for(var c=0;c<9;c++){ var p=document.createElement('div'); p.className='pip'+(on.indexOf(c)>=0?' on':''); f.appendChild(p); }
+  return f;
+}
+function renderDice(){
+  diceArea.dataset.count=count;
+  diceArea.innerHTML=''; diceRefs=[];
+  var cls=dieSizeClass();
+  for(var i=0;i<count;i++){
+    (function(idx){
+      var scene=document.createElement('div');
+      scene.className='die3d '+cls; scene.setAttribute('role','button'); scene.setAttribute('aria-label','Die '+(idx+1)+', tap to roll');
+      var tilt=document.createElement('div'); tilt.className='tilt';
+      var cube=document.createElement('div'); cube.className='cube';
+      for(var k=0;k<FACES.length;k++) cube.appendChild(buildFace(FACES[k][0],FACES[k][1]));
+      tilt.appendChild(cube); scene.appendChild(tilt);
+      scene.addEventListener('pointerdown',function(){ ensureAudio(); rollDice(); });
+      diceArea.appendChild(scene);
+      var t=TARGET[values[idx]]||[0,0];
+      var ref={cube:cube, scene:scene, rx:t[0], ry:t[1]};
+      cube.style.transform='rotateX('+t[0]+'deg) rotateY('+t[1]+'deg)';
+      diceRefs.push(ref);
+    })(i);
+  }
+  updateTotal(false);
+}
+function spinTo(ref,val){
+  var t=TARGET[val];
+  var bx=t[0], by=t[1];
+  var nx=bx+360*(Math.floor((ref.rx-bx)/360)+2);
+  var ny=by+360*(Math.floor((ref.ry-by)/360)+2);
+  ref.rx=nx; ref.ry=ny;
+  ref.cube.style.transform='rotateX('+nx+'deg) rotateY('+ny+'deg)';
+}
+function updateTotal(pop){
+  var sum=0; for(var i=0;i<values.length;i++) sum+=values[i];
+  totalVal.textContent=sum;
+  if(count===1) breakdown.textContent='';
+  else if(count<=4) breakdown.textContent='('+values.join(' + ')+')';
+  else breakdown.textContent=values.join(' · ');
+  breakdown.style.fontSize = count>=5 ? '13px' : '';
+  document.getElementById('totalLabel').style.display = count>=6 ? 'none' : '';
+  if(pop){ totalVal.classList.remove('pop'); void totalVal.offsetWidth; totalVal.classList.add('pop'); }
+}
+function rollDice(){
+  if(rolling) return;
+  rolling=true; ensureAudio();
+  buzz(18);
+  values=[];
+  for(var i=0;i<count;i++) values.push(1+Math.floor(Math.random()*6));
+  diceRefs.forEach(function(ref,idx){
+    ref.scene.classList.remove('bouncing'); void ref.scene.offsetWidth; ref.scene.classList.add('bouncing');
+    spinTo(ref, values[idx]);
+  });
+  clack(0,0.5); clack(0.16,0.35); clack(0.38,0.4);
+  setTimeout(function(){
+    clack(0,0.55); clack(0.08,0.4);
+    buzz([22,30,22]);
+    updateTotal(true);
+    rolling=false;
+  },800);
+}
+
+/* ---------- Settings: choose 1–6 dice (default 2) ---------- */
+function syncCountUI(){
+  settingsLabel.textContent = count+(count===1?' Die':' Dice');
+  var btns=document.querySelectorAll('.numBtn');
+  btns.forEach(function(b){
+    var on=parseInt(b.dataset.n,10)===count;
+    b.classList.toggle('selected',on);
+    b.setAttribute('aria-checked', on?'true':'false');
+  });
+}
+function setCount(n){
+  n=Math.max(1,Math.min(6,n));
+  if(n===count){ syncCountUI(); return; }
+  count=n;
+  while(values.length>count) values.pop();
+  while(values.length<count) values.push(1+Math.floor(Math.random()*6));
+  buzz(10);
+  syncCountUI(); renderDice();
+}
+function openSettings(){ ensureAudio(); syncCountUI(); settingsSheet.classList.add('open'); buzz(8); }
+function closeSettings(){ settingsSheet.classList.remove('open'); }
+document.getElementById('settingsBtn').addEventListener('click',openSettings);
+document.getElementById('doneBtn').addEventListener('click',function(){ buzz(8); closeSettings(); });
+settingsSheet.addEventListener('pointerdown',function(e){ if(e.target===settingsSheet) closeSettings(); });
+document.querySelectorAll('.numBtn').forEach(function(b){
+  b.addEventListener('click',function(){ setCount(parseInt(b.dataset.n,10)); });
+});
+syncCountUI();
+renderDice();
+
+/* ---------- Sensors: shake to roll ---------- */
+var accelT=0, lastShake=0, accelObj=null, lastMag=0;
+var liveDot=document.getElementById('liveDot'), liveText=document.getElementById('liveText');
+function isLive(){ return accelT && (performance.now()-accelT<2000); }
+function noteAccel(x,y,z){
+  if(x==null) return;
+  accelT=performance.now();
+  var mag=Math.sqrt(x*x+y*y+z*z); lastMag=mag;
+  var now=Date.now();
+  if(mag>26 && now-lastShake>900 && !rolling){
+    lastShake=now; rollDice();
+  }
+}
+function startSensors(){
+  // Generic Sensor API
+  try{
+    if(window.Accelerometer){
+      if(accelObj){ try{accelObj.stop();}catch(e){} }
+      accelObj=new Accelerometer({frequency:60});
+      accelObj.addEventListener('reading',function(){ noteAccel(accelObj.x,accelObj.y,accelObj.z); });
+      accelObj.addEventListener('error',function(){});
+      accelObj.start();
+    }
+  }catch(e){}
+}
+function tryPermission(){
+  try{
+    if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
+      DeviceMotionEvent.requestPermission().catch(function(){});
+    }
+  }catch(e){}
+}
+// Legacy devicemotion fallback (also covers browsers without Generic Sensor)
+window.addEventListener('devicemotion',function(e){
+  var a=e.accelerationIncludingGravity; if(!a) return;
+  if(a.x==null) return;
+  noteAccel(a.x,a.y,a.z);
+});
+// Permissions-query-then-start for robustness
+try{
+  if(navigator.permissions && navigator.permissions.query){
+    Promise.all(['accelerometer','gyroscope'].map(function(n){ return navigator.permissions.query({name:n}).catch(function(){return null;}); })).then(function(){ startSensors(); });
+  } else { startSensors(); }
+}catch(e){ startSensors(); }
+
+// Liveness loop + watchdog (rAF-driven)
+var lastRestart=0;
+function loop(){
+  var live=isLive();
+  stage.classList.toggle('sensors-live',live);
+  liveDot.className='dot'+(live?' live':'');
+  liveText.textContent= live ? 'Shake live' : 'Tap to wake';
+  if(!live && performance.now()-lastRestart>3500 && !document.hidden){
+    lastRestart=performance.now(); startSensors();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) startSensors(); });
+window.addEventListener('pageshow',function(){ startSensors(); });
+window.addEventListener('focus',function(){ startSensors(); });
+
+document.getElementById('startBtn').addEventListener('click',function(){
+  ensureAudio(); tryPermission(); startSensors(); buzz(14);
+  // If sensors never arrive (desktop / no accelerometer), still give feedback:
+  // the button hides only on fresh readings per the Charm pattern; on desktop
+  // a tap also does a friendly roll so the app is usable without shake.
+  setTimeout(function(){ if(!isLive()){ /* stay visible — honest state on Charm */ } },600);
+});
+</script>
+</body>
+</html>

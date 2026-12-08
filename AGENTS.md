@@ -60,6 +60,10 @@ Each game's quit/exit button currently points at `../apps/`. **Edit each of the 
 
 Only report the suite installed when all twelve links (six out, six back) have been verified.
 
+### Step 5 — Optional final step: quick access on the Charm
+
+After verification, offer to set up quick access (or just do it if the user asked): create a side chat named **"Games"**, send the launcher's open card into that chat, and tell the user to pin the chat. The launcher card then lives in the pinned Games chat, always quick and easy to find on their Charm.
+
 ## Do not redesign while installing
 
 Do not change gameplay, layout, or styling while installing. These files are finished **v1.0** builds, fitted to the Charm's 480×480 screen, its camera notch, and its rounded corners. The only edits authorised during install are the href rewrites in Steps 2 and 3. If something doesn't fit or doesn't work on the device, report it — don't quietly restyle it.

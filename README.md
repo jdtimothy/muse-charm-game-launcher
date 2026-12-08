@@ -1,19 +1,24 @@
 # Muse Charm Game Launcher
 
-This repo is a **demo of a launcher app for the Muse Charm** (480×480) — the launcher is the point. It demonstrates the launcher pattern: app icons as marbles that roll around the screen as you tilt the Charm, each app a separate Muse Space, apps linked to each other with simple relative hrefs, and a standard quit button in every app that takes you back to the launcher.
-
-The six games included are **intentionally simple example apps**. They're here so the launcher has something to launch and the inter-app linking pattern can be seen working end-to-end — this is **not a high-quality game library**, and the games aren't meant to be polished products.
+A **demo of a launcher app for the Muse Charm** (480×480). App icons are marbles that roll as you tilt the Charm — tap one to open its game, and every game has a quit button back to the launcher. The launcher and each game are separate Muse Spaces, linked with simple relative links. The six games are simple examples so the launcher has something to launch — the launcher pattern is the demo, not a game library.
 
 ![The Games launcher on the Muse Charm — six game marbles lined up in their rows](images/launcher.png)
 
-![The six example games](images/games-banner.png)
+![The Games launcher and its six example games](images/banner.png)
 
-The six example games, left to right: Fidget, Dice Roller, Tic-Tac-Toe, Pong, Asteroids, Snake.
+The Games launcher (centre) and its six example games — Fidget, Dice Roller and Tic-Tac-Toe on the left; Pong, Asteroids and Snake on the right.
 
 ## Quick Start
 
 1. **Send your Muse the link to this repo**
 2. **Tell your Muse: "Install the Muse Charm game launcher demo — follow AGENTS.md: games first, launcher last, then fix the quit links."**
+
+## Keep the launcher one tap away on your Charm
+
+1. Tell your Muse: "Create a side chat called Games and send the game launcher card to it."
+2. Pin that chat.
+
+The launcher card stays in the pinned Games chat — open the chat, tap the card, and you're in the launcher.
 
 ## The launcher and the example games
 

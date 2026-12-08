@@ -4,7 +4,7 @@ A **demo of a launcher app for the Muse Charm** (480×480). App icons are marble
 
 ![The Games launcher and its six example games](images/banner.png)
 
-The Games launcher (centre) and its six example games — Fidget, Dice Roller and Tic-Tac-Toe on the left; Pong, Asteroids and Snake on the right.
+The Games launcher (center) and its six example games — Fidget, Dice Roller and Tic-Tac-Toe on the left; Pong, Asteroids and Snake on the right.
 
 ## Quick Start
 

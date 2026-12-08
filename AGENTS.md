@@ -1,6 +1,6 @@
-# AGENTS.md — Installing the Muse Charm Games suite
+# AGENTS.md — Installing the Muse Charm Game Launcher demo
 
-**You are installing a finished suite of games as Muse Spaces in the user's own Muse account. Follow this file exactly. The install ORDER matters — the apps link to each other, and the links can only be written correctly once you know the slug each Space actually got.**
+**You are installing a finished launcher demo — a Games launcher plus six simple example games — as Muse Spaces in the user's own Muse account. Follow this file exactly. The install ORDER matters — the apps link to each other, and the links can only be written correctly once you know the slug each Space actually got.**
 
 ## First: read before you create anything
 

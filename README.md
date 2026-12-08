@@ -1,15 +1,23 @@
-# Muse Charm Games
+# Muse Charm Game Launcher
 
-A suite of games for the **Muse Charm** (480×480), built with Muse: a tilt-controlled marble **Games launcher** plus six games. Every game is its own app, and they all link to each other — tap a marble in the launcher to open a game, tap the game's quit button to come back.
+This repo is a **demo of a launcher app for the Muse Charm** (480×480) — the launcher is the point. It demonstrates the launcher pattern: app icons as marbles that roll around the screen as you tilt the Charm, each app a separate Muse Space, apps linked to each other with simple relative hrefs, and a standard quit button in every app that takes you back to the launcher.
+
+The six games included are **intentionally simple example apps**. They're here so the launcher has something to launch and the inter-app linking pattern can be seen working end-to-end — this is **not a high-quality game library**, and the games aren't meant to be polished products.
+
+![The Games launcher on the Muse Charm — six game marbles lined up in their rows](images/launcher.png)
+
+![The six example games](images/games-banner.png)
+
+The six example games, left to right: Fidget, Dice Roller, Tic-Tac-Toe, Pong, Asteroids, Snake.
 
 ## Quick Start
 
 1. **Send your Muse the link to this repo**
-2. **Tell your Muse: "Install the Muse Charm games suite — follow AGENTS.md: games first, launcher last, then fix the quit links."**
+2. **Tell your Muse: "Install the Muse Charm game launcher demo — follow AGENTS.md: games first, launcher last, then fix the quit links."**
 
-## The games
+## The launcher and the example games
 
-- **Games Launcher** (`apps/`) — the home for the suite. The app icons are 108px marbles that roll around the screen as you tilt the Charm, with a weak 8ms haptic tap when marbles bump into each other or into the border.
+- **Games Launcher** (`apps/`) — the demo itself: the launcher the six example games hang off. The app icons are 108px marbles that roll around the screen as you tilt the Charm, with a weak 8ms haptic tap when marbles bump into each other or into the border.
 - **Fidget** (`fidget/`) — a fidget spinner with sound and a volume slider.
 - **Dice Roller** (`dice-roller/`) — shake the Charm or tap to roll 3D dice.
 - **Woodland Tic-Tac-Toe** (`woodland-tic-tac-toe/`) — Acorn vs Leaf. Two-player, or play the computer on Sprout (easy) or Forest (unbeatable).
@@ -28,6 +36,7 @@ woodland-tic-tac-toe/        ← Woodland Tic-Tac-Toe (index.html + VERSION)
 pong/                        ← Pong (index.html + VERSION)
 asteroids/                   ← Asteroids (index.html + VERSION)
 snake/                       ← Snake (index.html + VERSION)
+images/                      ← screenshots used in this README
 AGENTS.md                    ← install protocol for AI agents — read this before installing
 CHANGELOG.md                 ← version history for the whole suite
 ```
@@ -40,7 +49,7 @@ Every app is versioned independently. They all start at **1.0** — see each fol
 
 ## Built on
 
-These games were designed to the measured Muse Charm spec in [jdtimothy/muse-charm-apps-demo](https://github.com/jdtimothy/muse-charm-apps-demo) — safe zones, the camera teardrop, sensor patterns, and the quit-button standard all come from that guide. If you're building your own Charm apps, start there.
+These apps were designed to the measured Muse Charm spec in [jdtimothy/muse-charm-apps-demo](https://github.com/jdtimothy/muse-charm-apps-demo) — safe zones, the camera teardrop, sensor patterns, and the quit-button standard all come from that guide. If you're building your own Charm apps, start there.
 
 ## License
 

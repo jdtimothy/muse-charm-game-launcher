@@ -2,8 +2,6 @@
 
 A **demo of a launcher app for the Muse Charm** (480×480). App icons are marbles that roll as you tilt the Charm — tap one to open its game, and every game has a quit button back to the launcher. The launcher and each game are separate Muse Spaces, linked with simple relative links. The six games are simple examples so the launcher has something to launch — the launcher pattern is the demo, not a game library.
 
-![The Games launcher on the Muse Charm — six game marbles lined up in their rows](images/launcher.png)
-
 ![The Games launcher and its six example games](images/banner.png)
 
 The Games launcher (centre) and its six example games — Fidget, Dice Roller and Tic-Tac-Toe on the left; Pong, Asteroids and Snake on the right.

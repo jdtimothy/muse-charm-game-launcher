@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:mani
    hardware corner-arc centre (336,144), ~20px inside its 144px radius
    (the pill's own rounding pulls its real corners further in) — fully
    on screen, clear of the camera keep-clear zone (x 176-304), and its
-   bottom (y=57) stops 13px clear of the Enable Shake button (top y=70). */
+   bottom (y=57) stops 13px clear of the hint band (top y=70). */
 #quitBtn{position:absolute;top:29px;right:99px;height:28px;width:64px;padding:0 4px;border-radius:999px;background:linear-gradient(180deg,#e03325,#b01e14);color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-weight:900;display:flex;align-items:center;justify-content:center;gap:3px;text-decoration:none;z-index:6;border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);white-space:nowrap}
 #quitBtn:active{background:#8f150d}
 #quitBtn .qx{font-size:12px;line-height:1;font-weight:900}
@@ -41,12 +41,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:mani
 .dot{width:9px;height:9px;border-radius:50%;background:#8a9a8e;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.08)}
 .dot.live{background:#7CFC9A;box-shadow:0 0 10px #7CFC9A}
 
-/* START SENSORS */
-#startBtn{position:absolute;left:56px;right:56px;top:70px;height:54px;z-index:30;border-radius:999px;border:2px solid #f5c542;background:#f5c542;color:#122b18;font-family:system-ui,sans-serif;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer;padding:0 14px}
-#startBtn small{font-weight:700;font-size:13px;opacity:.75}
-#stage.sensors-live #startBtn{opacity:0;visibility:hidden;pointer-events:none}
-#hint{position:absolute;left:56px;right:56px;top:70px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
-#stage.sensors-live #hint{opacity:1}
+#hint{position:absolute;left:56px;right:56px;top:70px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:4}
 #hint b{font-size:22px;letter-spacing:.06em;color:var(--cream);font-weight:700}
 #hint span{font-family:system-ui,sans-serif;font-size:13px;color:rgba(255,248,230,.75);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
 
@@ -124,7 +119,6 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:mani
   <div class="chrome chrome-left">Dice Roller</div>
   <a id="quitBtn" href="../apps/" aria-label="Quit to Games launcher"><span class="qx" aria-hidden="true">✕</span><span class="qt">QUIT</span></a>
 
-  <button id="startBtn" type="button">🎲 Enable Shake <small>tap to start</small></button>
   <div id="hint"><b>Shake to roll</b><span>or tap the dice</span></div>
 
   <div id="diceArea" aria-live="polite"></div>
@@ -138,7 +132,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:mani
   <div id="controls">
     <button id="settingsBtn" type="button" aria-haspopup="dialog" aria-controls="settingsSheet"><span class="gear" aria-hidden="true">⚙</span><span id="settingsLabel">2 Dice</span><span class="chev" aria-hidden="true">▾ Settings</span></button>
   </div>
-  <div class="shakeHint"><span class="dot" id="liveDot"></span><span id="liveText">Tap to wake</span><span aria-hidden="true">•</span><span>Shake the Charm • Tap a die to roll</span></div>
+  <div class="shakeHint"><span class="dot" id="liveDot"></span><span id="liveText">Shake idle</span><span aria-hidden="true">•</span><span>Shake the Charm • Tap a die to roll</span></div>
 
   <div id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="sheetCard">
@@ -329,13 +323,6 @@ function startSensors(){
     }
   }catch(e){}
 }
-function tryPermission(){
-  try{
-    if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){
-      DeviceMotionEvent.requestPermission().catch(function(){});
-    }
-  }catch(e){}
-}
 // Legacy devicemotion fallback (also covers browsers without Generic Sensor)
 window.addEventListener('devicemotion',function(e){
   var a=e.accelerationIncludingGravity; if(!a) return;
@@ -355,7 +342,7 @@ function loop(){
   var live=isLive();
   stage.classList.toggle('sensors-live',live);
   liveDot.className='dot'+(live?' live':'');
-  liveText.textContent= live ? 'Shake live' : 'Tap to wake';
+  liveText.textContent= live ? 'Shake live' : 'Shake idle';
   if(!live && performance.now()-lastRestart>3500 && !document.hidden){
     lastRestart=performance.now(); startSensors();
   }
@@ -365,14 +352,6 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) startSensors(); });
 window.addEventListener('pageshow',function(){ startSensors(); });
 window.addEventListener('focus',function(){ startSensors(); });
-
-document.getElementById('startBtn').addEventListener('click',function(){
-  ensureAudio(); tryPermission(); startSensors(); buzz(14);
-  // If sensors never arrive (desktop / no accelerometer), still give feedback:
-  // the button hides only on fresh readings per the Charm pattern; on desktop
-  // a tap also does a friendly roll so the app is usable without shake.
-  setTimeout(function(){ if(!isLive()){ /* stay visible — honest state on Charm */ } },600);
-});
 </script>
 </body>
 </html>

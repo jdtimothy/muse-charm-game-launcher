@@ -328,7 +328,10 @@
 
   /* ---------- Tilt: complementary filter over accel + gyro ----------
      Confirmed on device: alpha 0.90, pitch gyro sign -1, roll +1,
-     per-axis catch-up to 0.80 when |accel - filtered| > 6 degrees.   */
+     per-axis catch-up to 0.80 when |accel - filtered| > 6 degrees.
+     Charm software v2 flipped the Generic Accelerometer x-axis sign,
+     so the accel-derived roll is negated in onAccel (v2 correction,
+     Dec 20, 2026); the gyro.y term is unchanged.                    */
   var DEG = 180 / Math.PI, RAD = Math.PI / 180;
   var filtPitch = 0, filtRoll = 0, filterInit = false;
   var accelPitch = 0, accelRoll = 0, haveAccel = false;
@@ -338,7 +341,7 @@
   function onAccel(){
     var ax = accel.x || 0, ay = accel.y || 0, az = accel.z || 0;
     accelPitch = Math.atan2(ay, Math.sqrt(ax*ax + az*az)) * DEG;
-    accelRoll  = Math.atan2(ax, Math.sqrt(ay*ay + az*az)) * DEG;
+    accelRoll  = -Math.atan2(ax, Math.sqrt(ay*ay + az*az)) * DEG;  /* negated: v2 flipped accel x sign */
     haveAccel = true;
     lastReading = performance.now();
     if (!filterInit){ filtPitch = accelPitch; filtRoll = accelRoll; filterInit = true; }
